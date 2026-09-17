@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nº5 CLUB - Formulaire influenceur",
-  description: "Formulaire prive de qualification pour talents et createurs.",
+  title: "Nº5 CLUB - Member Platform",
+  description: "Creator and business onboarding platform for Nº5 CLUB.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
