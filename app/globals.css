@@ -52,17 +52,111 @@ button {
   color: var(--ink);
 }
 
+.desktop-platform-layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.86fr) minmax(390px, 1fr);
+  align-items: center;
+  min-height: 100vh;
+  max-width: 1320px;
+  margin: 0 auto;
+  gap: clamp(36px, 6vw, 84px);
+  padding: clamp(32px, 5vw, 64px);
+}
+
+.desktop-brand-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 520px;
+  min-height: min(760px, calc(100vh - 96px));
+  gap: 34px;
+}
+
+.desktop-brand-panel .n5-logo span:first-child {
+  font-size: 38px;
+}
+
+.desktop-brand-panel .n5-logo span:last-child {
+  font-size: 15px;
+}
+
+.desktop-kicker {
+  margin: 0 0 18px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.desktop-brand-panel h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(70px, 9vw, 118px);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 0.86;
+}
+
+.desktop-brand-copy {
+  max-width: 430px;
+  margin: 24px 0 0;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1.45;
+}
+
+.desktop-flow-list {
+  display: grid;
+  max-width: 440px;
+  border-top: 1px solid var(--line);
+}
+
+.desktop-flow-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.desktop-flow-item em {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.desktop-admin-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-height: 48px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  padding: 0 22px;
+  text-decoration: none;
+}
+
 .phone-stage {
   display: grid;
-  min-height: 100vh;
+  min-height: auto;
   place-items: center;
-  padding: 28px;
+  padding: 0;
 }
 
 .phone-frame {
   position: relative;
-  min-height: min(860px, calc(100vh - 56px));
-  width: min(430px, 100%);
+  min-height: min(780px, calc(100vh - 96px));
+  width: min(400px, 100%);
   overflow: hidden;
   border: 7px solid var(--ink);
   border-radius: 36px;
@@ -124,14 +218,14 @@ button {
 }
 
 .screen-content {
-  min-height: calc(min(860px, 100vh - 56px) - 104px);
+  min-height: calc(min(780px, 100vh - 96px) - 104px);
 }
 
 .entry-screen,
 .flow-screen,
 .confirmation-screen {
   display: flex;
-  min-height: calc(min(860px, 100vh - 56px) - 104px);
+  min-height: calc(min(780px, 100vh - 96px) - 104px);
   flex-direction: column;
   padding: 26px 28px 28px;
 }
@@ -461,7 +555,62 @@ a:focus-visible {
   color: var(--ink);
 }
 
+@media (max-width: 960px) {
+  .desktop-platform-layout {
+    grid-template-columns: 1fr;
+    gap: 30px;
+    padding: 28px;
+  }
+
+  .desktop-brand-panel {
+    max-width: none;
+    min-height: auto;
+    gap: 20px;
+  }
+
+  .desktop-brand-panel h1 {
+    font-size: clamp(52px, 12vw, 82px);
+  }
+
+  .desktop-brand-copy {
+    max-width: 620px;
+    margin-top: 16px;
+  }
+
+  .desktop-flow-list {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    max-width: none;
+    border-top: 0;
+    gap: 8px;
+  }
+
+  .desktop-flow-item {
+    display: grid;
+    align-content: center;
+    justify-content: start;
+    min-height: 58px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+
+  .phone-frame {
+    width: min(420px, 100%);
+  }
+}
+
 @media (max-width: 520px) {
+  .desktop-platform-layout {
+    display: block;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  .desktop-brand-panel {
+    display: none;
+  }
+
   .phone-stage {
     align-items: stretch;
     padding: 0;

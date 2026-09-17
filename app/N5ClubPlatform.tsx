@@ -110,44 +110,68 @@ export function N5ClubPlatform() {
 
   return (
     <main className="platform-shell">
-      <section className="phone-stage" aria-label="Nº5 CLUB member platform preview">
-        <div className="phone-frame">
-          <div className="phone-notch" />
-          <header className="platform-header">
-            <button
-              aria-label="Back"
-              className="logo-button"
-              onClick={goBack}
-              type="button"
-            >
-              <Logo />
-            </button>
-            <span className="screen-state">{headerLabel}</span>
-          </header>
-
-          <div className="screen-content">
-            {path === "entry" && (
-              <EntryScreen
-                onBusiness={() => setPath("business")}
-                onCreator={() => {
-                  setCreatorStep(0);
-                  setPath("creator");
-                }}
-              />
-            )}
-
-            {path === "creator" && (
-              <CreatorStepScreen step={currentStep} onContinue={advanceCreator} />
-            )}
-
-            {path === "business" && (
-              <BusinessScreen onContinue={() => setPath("done")} />
-            )}
-
-            {path === "done" && <ConfirmationScreen onReset={() => setPath("entry")} />}
+      <div className="desktop-platform-layout">
+        <aside className="desktop-brand-panel" aria-label="Nº5 CLUB platform overview">
+          <Logo />
+          <div>
+            <p className="desktop-kicker">Member Platform</p>
+            <h1>Nº5 CLUB</h1>
+            <p className="desktop-brand-copy">
+              Creator onboarding, business requests, and internal talent data in one controlled flow.
+            </p>
           </div>
-        </div>
-      </section>
+          <div className="desktop-flow-list" aria-label="Platform modules">
+            {["Entry", "Profile", "Insights", "Rates", "Admin"].map((item, index) => (
+              <span className="desktop-flow-item" key={item}>
+                <em>{String(index + 1).padStart(2, "0")}</em>
+                {item}
+              </span>
+            ))}
+          </div>
+          <a className="desktop-admin-link" href="/admin">
+            Admin access
+          </a>
+        </aside>
+
+        <section className="phone-stage" aria-label="Nº5 CLUB member platform preview">
+          <div className="phone-frame">
+            <div className="phone-notch" />
+            <header className="platform-header">
+              <button
+                aria-label="Back"
+                className="logo-button"
+                onClick={goBack}
+                type="button"
+              >
+                <Logo />
+              </button>
+              <span className="screen-state">{headerLabel}</span>
+            </header>
+
+            <div className="screen-content">
+              {path === "entry" && (
+                <EntryScreen
+                  onBusiness={() => setPath("business")}
+                  onCreator={() => {
+                    setCreatorStep(0);
+                    setPath("creator");
+                  }}
+                />
+              )}
+
+              {path === "creator" && (
+                <CreatorStepScreen step={currentStep} onContinue={advanceCreator} />
+              )}
+
+              {path === "business" && (
+                <BusinessScreen onContinue={() => setPath("done")} />
+              )}
+
+              {path === "done" && <ConfirmationScreen onReset={() => setPath("entry")} />}
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
