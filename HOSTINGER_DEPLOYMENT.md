@@ -15,3 +15,5 @@ The app contains:
 - `/admin` temporary admin interface mockup
 
 The database and real authentication are not connected yet. They will be added later with Supabase.
+
+GitHub deployment source: `main`.
