@@ -52,6 +52,7 @@ type DashboardData = {
 };
 
 export function AdminClient() {
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [session, setSession] = useState<Session | null>(null);
@@ -59,6 +60,7 @@ export function AdminClient() {
   const [activeView, setActiveView] = useState<"creators" | "businesses">("creators");
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const stats = useMemo(() => {
     const creators = data.creators.length;
@@ -76,8 +78,20 @@ export function AdminClient() {
     event.preventDefault();
     setStatus("loading");
     setError("");
+    setNotice("");
 
     try {
+      if (authMode === "signup") {
+        await signUp(email, password);
+        setNotice(
+          "Account created. Check the inbox for a confirmation email, then sign in.",
+        );
+        setAuthMode("login");
+        setPassword("");
+        setStatus("idle");
+        return;
+      }
+
       const nextSession = await signIn(email, password);
       const nextData = await loadDashboardData(nextSession.access_token);
       setSession(nextSession);
@@ -85,7 +99,11 @@ export function AdminClient() {
       setStatus("idle");
     } catch (loginError) {
       console.error(loginError);
-      setError("Connexion impossible. Verifie l'email, le mot de passe et les droits admin.");
+      setError(
+        authMode === "signup"
+          ? "Creation impossible. Verifie l'email, le mot de passe et la configuration Supabase."
+          : "Connexion impossible. Verifie l'email, le mot de passe et les droits admin.",
+      );
       setStatus("error");
     }
   }
@@ -117,7 +135,7 @@ export function AdminClient() {
               Secure access for Nº5 CLUB operators.
             </h1>
             <p className="mt-6 max-w-[470px] text-lg leading-8 text-[#6f6f6f]">
-              Sign in to review creator applications and business requests submitted through the platform.
+              Create an approved operator account or sign in to review creator applications and business requests.
             </p>
           </div>
 
@@ -125,7 +143,36 @@ export function AdminClient() {
             className="border border-[#e8e3da] bg-[#fbfaf7] p-8 max-[620px]:p-5"
             onSubmit={handleLogin}
           >
-            <h2 className="text-2xl font-semibold tracking-[-0.03em]">Admin login</h2>
+            <div className="grid grid-cols-2 border border-[#d8d2c7] bg-white p-1">
+              <button
+                className={authMode === "login" ? "auth-tab active" : "auth-tab"}
+                onClick={() => {
+                  setAuthMode("login");
+                  setError("");
+                  setNotice("");
+                }}
+                type="button"
+              >
+                Sign in
+              </button>
+              <button
+                className={authMode === "signup" ? "auth-tab active" : "auth-tab"}
+                onClick={() => {
+                  setAuthMode("signup");
+                  setError("");
+                  setNotice("");
+                }}
+                type="button"
+              >
+                Create account
+              </button>
+            </div>
+            <h2 className="mt-7 text-2xl font-semibold tracking-[-0.03em]">
+              {authMode === "login" ? "Admin login" : "Create admin account"}
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-[#6f6f6f]">
+              Only approved admin emails can access submitted forms after authentication.
+            </p>
             <label className="mt-7 grid gap-2 text-sm font-semibold uppercase tracking-[0.12em] text-[#6f6f6f]">
               Email
               <input
@@ -136,6 +183,11 @@ export function AdminClient() {
                 value={email}
               />
             </label>
+            {authMode === "signup" && (
+              <p className="mt-3 text-xs leading-5 text-[#6f6f6f]">
+                Use the professional Nº5 CLUB email address created for the admin account.
+              </p>
+            )}
             <label className="mt-5 grid gap-2 text-sm font-semibold uppercase tracking-[0.12em] text-[#6f6f6f]">
               Password
               <input
@@ -146,13 +198,18 @@ export function AdminClient() {
                 value={password}
               />
             </label>
+            {notice && <p className="mt-4 text-sm font-semibold text-[#3f7a4e]">{notice}</p>}
             {error && <p className="mt-4 text-sm font-semibold text-[#9b372b]">{error}</p>}
             <button
               className="mt-7 h-14 w-full rounded-none bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.16em] text-white disabled:opacity-60"
               disabled={status === "loading"}
               type="submit"
             >
-              {status === "loading" ? "Loading..." : "Sign in"}
+              {status === "loading"
+                ? "Loading..."
+                : authMode === "login"
+                  ? "Sign in"
+                  : "Create account"}
             </button>
           </form>
         </section>
@@ -237,6 +294,30 @@ async function signIn(email: string, password: string): Promise<Session> {
 
   if (!response.ok) {
     throw new Error(`Login failed: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+async function signUp(email: string, password: string) {
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+    method: "POST",
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      password,
+      options: {
+        emailRedirectTo:
+          typeof window === "undefined" ? undefined : `${window.location.origin}/admin`,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Signup failed: ${response.status}`);
   }
 
   return response.json();

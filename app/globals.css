@@ -608,6 +608,22 @@ button {
   color: #fff;
 }
 
+.auth-tab {
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  color: #6f6f6f;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.auth-tab.active {
+  background: #121212;
+  color: #fff;
+}
+
 .admin-control {
   min-height: 44px;
   width: 100%;
