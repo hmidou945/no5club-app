@@ -335,13 +335,10 @@ function DesktopHomePanel() {
       <div>
         <p className="desktop-kicker">Nº5 CLUB Platform</p>
         <h1>Elevating visibility for your brand.</h1>
-        <p className="desktop-brand-copy">
-          A curated network for creators, models, UGC talent and premium businesses.
-        </p>
+      <p className="desktop-brand-copy">
+        A curated network for creators, models, UGC talent and premium businesses.
+      </p>
       </div>
-      <a className="desktop-admin-link" href="/admin">
-        Admin access
-      </a>
     </>
   );
 }
@@ -358,16 +355,13 @@ function DesktopFlowPanel() {
         </p>
       </div>
       <div className="desktop-flow-list" aria-label="Platform modules">
-        {["Entry", "Profile", "Insights", "Rates", "Admin"].map((item, index) => (
+        {["Entry", "Profile", "Insights", "Rates", "Submit"].map((item, index) => (
           <span className="desktop-flow-item" key={item}>
             <em>{String(index + 1).padStart(2, "0")}</em>
             {item}
           </span>
         ))}
       </div>
-      <a className="desktop-admin-link" href="/admin">
-        Admin access
-      </a>
     </>
   );
 }
@@ -416,8 +410,7 @@ async function insertSupabaseRow(table: string, payload: Record<string, unknown>
 function Logo() {
   return (
     <span className="n5-logo">
-      <span>Nº5</span>
-      <span>CLUB</span>
+      <img alt="Nº5 CLUB" className="n5-logo-image" src="/n5club-logo.png" />
     </span>
   );
 }

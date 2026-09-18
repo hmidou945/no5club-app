@@ -79,12 +79,8 @@ button {
   gap: 28px;
 }
 
-.desktop-brand-panel .n5-logo span:first-child {
-  font-size: 38px;
-}
-
-.desktop-brand-panel .n5-logo span:last-child {
-  font-size: 15px;
+.desktop-brand-panel .n5-logo-image {
+  width: 230px;
 }
 
 .desktop-kicker {
@@ -183,31 +179,6 @@ button {
   letter-spacing: 0.08em;
 }
 
-.desktop-admin-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: fit-content;
-  min-height: 48px;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 800;
-  padding: 0 22px;
-  text-decoration: none;
-  transition:
-    background 180ms ease,
-    color 180ms ease,
-    transform 180ms ease;
-}
-
-.desktop-admin-link:hover {
-  background: var(--ink);
-  color: #fff;
-  transform: translateY(-1px);
-}
-
 .phone-stage {
   display: grid;
   min-height: auto;
@@ -253,21 +224,16 @@ button {
 
 .n5-logo {
   display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
   color: var(--ink);
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
-.n5-logo span:first-child {
-  font-size: 27px;
-  line-height: 1;
-}
-
-.n5-logo span:last-child {
-  font-size: 12px;
-  letter-spacing: 0.02em;
+.n5-logo-image {
+  display: block;
+  width: 156px;
+  height: auto;
 }
 
 .screen-state {
@@ -624,6 +590,22 @@ button {
   color: #171511;
   font-weight: 400;
   outline: none;
+}
+
+.admin-tab {
+  min-height: 42px;
+  border: 1px solid #d8d2c7;
+  background: #fff;
+  color: #121212;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.admin-tab.active {
+  border-color: #121212;
+  background: #121212;
+  color: #fff;
 }
 
 .admin-control {
