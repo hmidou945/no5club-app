@@ -80,7 +80,7 @@ button {
 }
 
 .desktop-brand-panel .n5-logo-image {
-  width: 220px;
+  width: 260px;
 }
 
 .desktop-kicker {
@@ -103,7 +103,7 @@ button {
 
 .desktop-hero-logo {
   display: block;
-  width: min(100%, 520px);
+  width: min(100%, 560px);
   height: auto;
 }
 
@@ -218,7 +218,7 @@ button {
 
 .n5-logo-image {
   display: block;
-  width: 150px;
+  width: 172px;
   height: auto;
 }
 
@@ -259,7 +259,7 @@ button {
 
 .entry-logo-large {
   display: block;
-  width: min(100%, 420px);
+  width: min(100%, 470px);
   height: auto;
 }
 
@@ -763,7 +763,7 @@ a:focus-visible {
   }
 
   .entry-logo-large {
-    width: min(100%, 330px);
+    width: min(100%, 350px);
   }
 
   .screen-content {
