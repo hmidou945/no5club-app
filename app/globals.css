@@ -444,15 +444,24 @@ button {
 }
 
 .rate-card strong,
-.rate-card em {
+.rate-card input {
   display: block;
   margin-top: 8px;
   font-size: 14px;
   font-style: normal;
 }
 
-.rate-card em {
+.rate-card input {
+  width: 100%;
+  border: 0;
+  background: transparent;
   color: var(--muted);
+  outline: none;
+  padding: 0;
+}
+
+.rate-card input:focus {
+  color: var(--ink);
 }
 
 .rate-upload {
@@ -490,6 +499,18 @@ button {
   font-weight: 800;
   letter-spacing: 0.01em;
   margin-top: auto;
+}
+
+.bottom-action:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.submit-error {
+  margin: 0;
+  color: #9b372b;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .confirmation-screen {

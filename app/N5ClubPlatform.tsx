@@ -3,6 +3,32 @@
 import { useMemo, useState } from "react";
 
 type Path = "entry" | "creator" | "business" | "done";
+type SubmitState = "idle" | "submitting" | "error";
+
+type CreatorForm = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  location: string;
+  socialHandles: Record<string, string>;
+  followers: string;
+  avgStoryViews: string;
+  avgReelViews: string;
+  engagementRate: string;
+  audienceGender: string;
+  rates: Record<string, string>;
+  availability: string;
+};
+
+type BusinessForm = {
+  companyName: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  budget: string;
+  notes: string;
+};
 
 const creatorSteps = [
   {
@@ -88,6 +114,42 @@ export function N5ClubPlatform() {
   );
   const [businessCategoriesSelected, setBusinessCategoriesSelected] = useState(["Clinic"]);
   const [businessNeedsSelected, setBusinessNeedsSelected] = useState(["Influencers"]);
+  const [submitState, setSubmitState] = useState<SubmitState>("idle");
+  const [creatorForm, setCreatorForm] = useState<CreatorForm>({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    location: "Dubai, UAE",
+    socialHandles: {
+      Instagram: "",
+      TikTok: "",
+      YouTube: "",
+      Snapchat: "",
+    },
+    followers: "",
+    avgStoryViews: "",
+    avgReelViews: "",
+    engagementRate: "",
+    audienceGender: "",
+    rates: {
+      instagramStory: "",
+      instagramReel: "",
+      ugcOneVideo: "",
+      ugcThreeVideos: "",
+      modelHourly: "",
+      modelHalfDay: "",
+    },
+    availability: "Available",
+  });
+  const [businessForm, setBusinessForm] = useState<BusinessForm>({
+    companyName: "",
+    contactName: "",
+    email: "",
+    phone: "",
+    budget: "",
+    notes: "",
+  });
 
   const currentStep = creatorSteps[creatorStep];
   const isCreator = path === "creator";
@@ -99,9 +161,9 @@ export function N5ClubPlatform() {
     return "START";
   }, [currentStep.eyebrow, isCreator, path]);
 
-  function advanceCreator() {
+  async function advanceCreator() {
     if (creatorStep >= creatorSteps.length - 1) {
-      setPath("done");
+      await submitCreatorApplication();
       return;
     }
     setCreatorStep((step) => step + 1);
@@ -120,6 +182,69 @@ export function N5ClubPlatform() {
 
   function toggleCreatorOption(option: string) {
     setCreatorSelections((current) => toggleSelection(current, creatorStep, option));
+  }
+
+  function updateCreatorField<K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) {
+    setCreatorForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function updateBusinessField<K extends keyof BusinessForm>(field: K, value: BusinessForm[K]) {
+    setBusinessForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function submitCreatorApplication() {
+    setSubmitState("submitting");
+    try {
+      await insertSupabaseRow("creator_applications", {
+        first_name: creatorForm.firstName,
+        last_name: creatorForm.lastName,
+        email: creatorForm.email,
+        phone: creatorForm.phone,
+        location: creatorForm.location,
+        creator_types: creatorSelections[0] ?? [],
+        interests: creatorSelections[1] ?? [],
+        platforms: creatorSelections[2] ?? [],
+        social_handles: creatorForm.socialHandles,
+        followers: {
+          instagram: creatorForm.followers,
+        },
+        insights: {
+          avg_story_views: creatorForm.avgStoryViews,
+          avg_reel_views: creatorForm.avgReelViews,
+          engagement_rate: creatorForm.engagementRate,
+          audience_gender: creatorForm.audienceGender,
+        },
+        rates: creatorForm.rates,
+        collaboration_types: creatorSelections[6] ?? [],
+        availability: creatorForm.availability,
+      });
+      setSubmitState("idle");
+      setPath("done");
+    } catch (error) {
+      console.error(error);
+      setSubmitState("error");
+    }
+  }
+
+  async function submitBusinessRequest() {
+    setSubmitState("submitting");
+    try {
+      await insertSupabaseRow("business_requests", {
+        company_name: businessForm.companyName,
+        contact_name: businessForm.contactName,
+        email: businessForm.email,
+        phone: businessForm.phone,
+        category: businessCategoriesSelected,
+        needs: businessNeedsSelected,
+        budget: businessForm.budget,
+        notes: businessForm.notes,
+      });
+      setSubmitState("idle");
+      setPath("done");
+    } catch (error) {
+      console.error(error);
+      setSubmitState("error");
+    }
   }
 
   return (
@@ -175,9 +300,12 @@ export function N5ClubPlatform() {
 
               {path === "creator" && (
                 <CreatorStepScreen
+                  creatorForm={creatorForm}
                   onContinue={advanceCreator}
+                  onUpdateCreator={updateCreatorField}
                   onToggle={toggleCreatorOption}
                   selected={creatorSelections[creatorStep] ?? []}
+                  submitState={submitState}
                   step={currentStep}
                 />
               )}
@@ -185,14 +313,17 @@ export function N5ClubPlatform() {
               {path === "business" && (
                 <BusinessScreen
                   categoriesSelected={businessCategoriesSelected}
+                  businessForm={businessForm}
                   needsSelected={businessNeedsSelected}
-                  onContinue={() => setPath("done")}
+                  onContinue={submitBusinessRequest}
+                  onUpdateBusiness={updateBusinessField}
                   onToggleCategory={(option) =>
                     setBusinessCategoriesSelected((current) => toggleListSelection(current, option))
                   }
                   onToggleNeed={(option) =>
                     setBusinessNeedsSelected((current) => toggleListSelection(current, option))
                   }
+                  submitState={submitState}
                 />
               )}
 
@@ -217,6 +348,31 @@ function toggleListSelection(current: string[], option: string) {
     return current.filter((item) => item !== option);
   }
   return [...current, option];
+}
+
+async function insertSupabaseRow(table: string, payload: Record<string, unknown>) {
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const supabaseUrl = rawUrl?.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
+
+  if (!supabaseUrl || !publishableKey) {
+    throw new Error("Missing Supabase public environment variables.");
+  }
+
+  const response = await fetch(`${supabaseUrl}/rest/v1/${table}`, {
+    method: "POST",
+    headers: {
+      apikey: publishableKey,
+      Authorization: `Bearer ${publishableKey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Supabase insert failed: ${response.status}`);
+  }
 }
 
 function Logo() {
@@ -256,14 +412,20 @@ function EntryScreen({
 }
 
 function CreatorStepScreen({
+  creatorForm,
   onContinue,
   onToggle,
+  onUpdateCreator,
   selected,
+  submitState,
   step,
 }: {
-  onContinue: () => void;
+  creatorForm: CreatorForm;
+  onContinue: () => void | Promise<void>;
   onToggle: (option: string) => void;
+  onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
   selected: readonly string[];
+  submitState: SubmitState;
   step: (typeof creatorSteps)[number];
 }) {
   return (
@@ -281,16 +443,56 @@ function CreatorStepScreen({
         <div className="stacked-flow">
           <ChipGroup onToggle={onToggle} options={step.options} selected={selected} />
           {selected.includes("Instagram") && (
-            <FormField label="Instagram" placeholder="@yourusername" />
+            <FormField
+              label="Instagram"
+              onChange={(value) =>
+                onUpdateCreator("socialHandles", {
+                  ...creatorForm.socialHandles,
+                  Instagram: value,
+                })
+              }
+              placeholder="@yourusername"
+              value={creatorForm.socialHandles.Instagram}
+            />
           )}
           {selected.includes("TikTok") && (
-            <FormField label="TikTok" placeholder="@yourusername" />
+            <FormField
+              label="TikTok"
+              onChange={(value) =>
+                onUpdateCreator("socialHandles", {
+                  ...creatorForm.socialHandles,
+                  TikTok: value,
+                })
+              }
+              placeholder="@yourusername"
+              value={creatorForm.socialHandles.TikTok}
+            />
           )}
           {selected.includes("YouTube") && (
-            <FormField label="YouTube" placeholder="@yourchannel" />
+            <FormField
+              label="YouTube"
+              onChange={(value) =>
+                onUpdateCreator("socialHandles", {
+                  ...creatorForm.socialHandles,
+                  YouTube: value,
+                })
+              }
+              placeholder="@yourchannel"
+              value={creatorForm.socialHandles.YouTube}
+            />
           )}
           {selected.includes("Snapchat") && (
-            <FormField label="Snapchat" placeholder="@yourusername" />
+            <FormField
+              label="Snapchat"
+              onChange={(value) =>
+                onUpdateCreator("socialHandles", {
+                  ...creatorForm.socialHandles,
+                  Snapchat: value,
+                })
+              }
+              placeholder="@yourusername"
+              value={creatorForm.socialHandles.Snapchat}
+            />
           )}
           <p className="muted-note">Fields appear only for the platforms selected above.</p>
         </div>
@@ -298,10 +500,38 @@ function CreatorStepScreen({
 
       {step.kind === "identity" && (
         <div className="stacked-flow">
-          <FormField label="First name" placeholder="Your first name" />
-          <FormField label="Last name" placeholder="Your last name" />
-          <FormField label="Email" placeholder="you@email.com" type="email" />
-          <FormField label="Location" placeholder="Dubai, UAE" />
+          <FormField
+            label="First name"
+            onChange={(value) => onUpdateCreator("firstName", value)}
+            placeholder="Your first name"
+            value={creatorForm.firstName}
+          />
+          <FormField
+            label="Last name"
+            onChange={(value) => onUpdateCreator("lastName", value)}
+            placeholder="Your last name"
+            value={creatorForm.lastName}
+          />
+          <FormField
+            label="Email"
+            onChange={(value) => onUpdateCreator("email", value)}
+            placeholder="you@email.com"
+            type="email"
+            value={creatorForm.email}
+          />
+          <FormField
+            label="Phone"
+            onChange={(value) => onUpdateCreator("phone", value)}
+            placeholder="+971..."
+            type="tel"
+            value={creatorForm.phone}
+          />
+          <FormField
+            label="Location"
+            onChange={(value) => onUpdateCreator("location", value)}
+            placeholder="Dubai, UAE"
+            value={creatorForm.location}
+          />
           <div>
             <p className="field-label">Profile photo</p>
             <button className="upload-tile small" type="button">+ ADD</button>
@@ -309,8 +539,12 @@ function CreatorStepScreen({
         </div>
       )}
 
-      {step.kind === "insights" && <InsightsFields />}
-      {step.kind === "rates" && <RatesFields />}
+      {step.kind === "insights" && (
+        <InsightsFields creatorForm={creatorForm} onUpdateCreator={onUpdateCreator} />
+      )}
+      {step.kind === "rates" && (
+        <RatesFields creatorForm={creatorForm} onUpdateCreator={onUpdateCreator} />
+      )}
 
       {step.kind === "collaborations" && (
         <div className="stacked-flow">
@@ -318,33 +552,52 @@ function CreatorStepScreen({
           <div>
             <p className="field-label">Availability</p>
             <ChipGroup
-              onToggle={() => undefined}
+              onToggle={(option) => onUpdateCreator("availability", option)}
               options={["Available", "Limited", "Not Available"]}
-              selected={["Available"]}
+              selected={[creatorForm.availability]}
             />
           </div>
         </div>
       )}
 
-      <button className="bottom-action" onClick={onContinue} type="button">
-        {step.kind === "collaborations" ? "SUBMIT APPLICATION" : "CONTINUE"}
+      {submitState === "error" && (
+        <p className="submit-error">Submission failed. Please try again.</p>
+      )}
+
+      <button
+        className="bottom-action"
+        disabled={submitState === "submitting"}
+        onClick={onContinue}
+        type="button"
+      >
+        {submitState === "submitting"
+          ? "SENDING..."
+          : step.kind === "collaborations"
+            ? "SUBMIT APPLICATION"
+            : "CONTINUE"}
       </button>
     </section>
   );
 }
 
 function BusinessScreen({
+  businessForm,
   categoriesSelected,
   needsSelected,
   onContinue,
+  onUpdateBusiness,
   onToggleCategory,
   onToggleNeed,
+  submitState,
 }: {
+  businessForm: BusinessForm;
   categoriesSelected: readonly string[];
   needsSelected: readonly string[];
-  onContinue: () => void;
+  onContinue: () => void | Promise<void>;
+  onUpdateBusiness: <K extends keyof BusinessForm>(field: K, value: BusinessForm[K]) => void;
   onToggleCategory: (option: string) => void;
   onToggleNeed: (option: string) => void;
+  submitState: SubmitState;
 }) {
   return (
     <section className="flow-screen">
@@ -357,6 +610,34 @@ function BusinessScreen({
         options={businessCategories}
         selected={categoriesSelected}
       />
+      <div className="stacked-flow">
+        <FormField
+          label="Company"
+          onChange={(value) => onUpdateBusiness("companyName", value)}
+          placeholder="Company name"
+          value={businessForm.companyName}
+        />
+        <FormField
+          label="Contact"
+          onChange={(value) => onUpdateBusiness("contactName", value)}
+          placeholder="Your name"
+          value={businessForm.contactName}
+        />
+        <FormField
+          label="Email"
+          onChange={(value) => onUpdateBusiness("email", value)}
+          placeholder="you@company.com"
+          type="email"
+          value={businessForm.email}
+        />
+        <FormField
+          label="Phone"
+          onChange={(value) => onUpdateBusiness("phone", value)}
+          placeholder="+971..."
+          type="tel"
+          value={businessForm.phone}
+        />
+      </div>
       <div className="business-needs">
         <p className="field-label">What are you looking for?</p>
         <div className="pill-grid">
@@ -372,8 +653,28 @@ function BusinessScreen({
           ))}
         </div>
       </div>
-      <button className="bottom-action" onClick={onContinue} type="button">
-        CONTINUE
+      <FormField
+        label="Budget"
+        onChange={(value) => onUpdateBusiness("budget", value)}
+        placeholder="AED..."
+        value={businessForm.budget}
+      />
+      <FormField
+        label="Notes"
+        onChange={(value) => onUpdateBusiness("notes", value)}
+        placeholder="Campaign details"
+        value={businessForm.notes}
+      />
+      {submitState === "error" && (
+        <p className="submit-error">Submission failed. Please try again.</p>
+      )}
+      <button
+        className="bottom-action"
+        disabled={submitState === "submitting"}
+        onClick={onContinue}
+        type="button"
+      >
+        {submitState === "submitting" ? "SENDING..." : "CONTINUE"}
       </button>
     </section>
   );
@@ -422,44 +723,73 @@ function ChipGroup({
 
 function FormField({
   label,
+  onChange,
   placeholder,
   type = "text",
+  value,
 }: {
   label: string;
+  onChange: (value: string) => void;
   placeholder: string;
   type?: string;
+  value: string;
 }) {
   return (
     <label className="mobile-field">
       <span>{label}</span>
-      <input placeholder={placeholder} type={type} />
+      <input
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        type={type}
+        value={value}
+      />
     </label>
   );
 }
 
-function InsightsFields() {
-  const stats = [
-    ["Followers", "82K"],
-    ["Avg. story views", "14K"],
-    ["Avg. reel views", "38K"],
-    ["Engagement rate", "4.8%"],
-  ];
+function InsightsFields({
+  creatorForm,
+  onUpdateCreator,
+}: {
+  creatorForm: CreatorForm;
+  onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
+}) {
   return (
     <div className="stacked-flow">
       <p className="field-label">Instagram</p>
       <div className="stat-grid">
-        {stats.map(([label, value]) => (
-          <div className="stat-card" key={label}>
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </div>
-        ))}
+        <FormField
+          label="Followers"
+          onChange={(value) => onUpdateCreator("followers", value)}
+          placeholder="82K"
+          value={creatorForm.followers}
+        />
+        <FormField
+          label="Avg. story views"
+          onChange={(value) => onUpdateCreator("avgStoryViews", value)}
+          placeholder="14K"
+          value={creatorForm.avgStoryViews}
+        />
+        <FormField
+          label="Avg. reel views"
+          onChange={(value) => onUpdateCreator("avgReelViews", value)}
+          placeholder="38K"
+          value={creatorForm.avgReelViews}
+        />
+        <FormField
+          label="Engagement rate"
+          onChange={(value) => onUpdateCreator("engagementRate", value)}
+          placeholder="4.8%"
+          value={creatorForm.engagementRate}
+        />
       </div>
       <p className="field-label audience-label">Audience</p>
-      <div className="audience-row">
-        <span>Gender</span>
-        <strong>Female 72%</strong>
-      </div>
+      <FormField
+        label="Gender"
+        onChange={(value) => onUpdateCreator("audienceGender", value)}
+        placeholder="Female 72%"
+        value={creatorForm.audienceGender}
+      />
       <button className="upload-pill" type="button">
         <strong>UPLOAD INSIGHTS</strong>
         <span>PNG, JPG or PDF</span>
@@ -468,25 +798,40 @@ function InsightsFields() {
   );
 }
 
-function RatesFields() {
+function RatesFields({
+  creatorForm,
+  onUpdateCreator,
+}: {
+  creatorForm: CreatorForm;
+  onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
+}) {
   const rates = [
-    ["Instagram", "Story", "AED ___"],
-    ["Instagram", "Reel", "AED ___"],
-    ["UGC", "1 Video", "AED ___"],
-    ["UGC", "3 Videos", "AED ___"],
-    ["Model", "Hourly", "AED ___"],
-    ["Model", "Half Day", "AED ___"],
-  ];
+    ["instagramStory", "Instagram", "Story"],
+    ["instagramReel", "Instagram", "Reel"],
+    ["ugcOneVideo", "UGC", "1 Video"],
+    ["ugcThreeVideos", "UGC", "3 Videos"],
+    ["modelHourly", "Model", "Hourly"],
+    ["modelHalfDay", "Model", "Half Day"],
+  ] as const;
 
   return (
     <div className="stacked-flow">
       <div className="rate-grid">
-        {rates.map(([group, title, placeholder]) => (
-          <div className="rate-card" key={`${group}-${title}`}>
+        {rates.map(([key, group, title]) => (
+          <label className="rate-card" key={key}>
             <span>{group}</span>
             <strong>{title}</strong>
-            <em>{placeholder}</em>
-          </div>
+            <input
+              onChange={(event) =>
+                onUpdateCreator("rates", {
+                  ...creatorForm.rates,
+                  [key]: event.target.value,
+                })
+              }
+              placeholder="AED ___"
+              value={creatorForm.rates[key]}
+            />
+          </label>
         ))}
       </div>
       <button className="upload-pill rate-upload" type="button">
