@@ -324,20 +324,33 @@ function DesktopHomePanel() {
   return (
     <>
       <Logo />
-      <div className="home-video-panel" aria-hidden="true">
-        <video autoPlay loop muted playsInline poster="">
-          <source src="/n5club-hero.mp4" type="video/mp4" />
-        </video>
-        <div className="home-video-overlay">
-          <span>Dubai · Creators · Brands</span>
-        </div>
+      <div className="home-editorial-grid" aria-hidden="true">
+        <img
+          alt=""
+          className="home-editorial-main"
+          src="/n5club-join-portrait.png"
+        />
+        <img
+          alt=""
+          className="home-editorial-card"
+          src="/n5club-welcome-card.png"
+        />
+        <img
+          alt=""
+          className="home-editorial-card"
+          src="/n5club-model-polaroid.png"
+        />
       </div>
       <div>
         <p className="desktop-kicker">Nº5 CLUB Platform</p>
-        <h1>Elevating visibility for your brand.</h1>
-      <p className="desktop-brand-copy">
-        A curated network for creators, models, UGC talent and premium businesses.
-      </p>
+        <img
+          alt="Nº5 CLUB"
+          className="desktop-hero-logo"
+          src="/n5club-logo-clean.png"
+        />
+        <p className="desktop-brand-copy">
+          Elevating visibility for beauty, lifestyle and premium brands through curated creators.
+        </p>
       </div>
     </>
   );
@@ -410,7 +423,7 @@ async function insertSupabaseRow(table: string, payload: Record<string, unknown>
 function Logo() {
   return (
     <span className="n5-logo">
-      <img alt="Nº5 CLUB" className="n5-logo-image" src="/n5club-logo.png" />
+      <img alt="Nº5 CLUB" className="n5-logo-image" src="/n5club-logo-clean.png" />
     </span>
   );
 }
@@ -424,8 +437,15 @@ function EntryScreen({
 }) {
   return (
     <section className="entry-screen">
+      <div className="entry-brand-visual" aria-hidden="true">
+        <img alt="" src="/n5club-apply-banner.png" />
+      </div>
       <div>
-        <h1>Nº5 CLUB</h1>
+        <img
+          alt="Nº5 CLUB"
+          className="entry-logo-large"
+          src="/n5club-logo-clean.png"
+        />
         <p className="subtitle">Elevating visibility for your brand.</p>
       </div>
       <div className="entry-actions">

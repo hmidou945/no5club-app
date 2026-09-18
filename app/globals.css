@@ -80,7 +80,7 @@ button {
 }
 
 .desktop-brand-panel .n5-logo-image {
-  width: 230px;
+  width: 220px;
 }
 
 .desktop-kicker {
@@ -101,6 +101,12 @@ button {
   line-height: 0.9;
 }
 
+.desktop-hero-logo {
+  display: block;
+  width: min(100%, 520px);
+  height: auto;
+}
+
 .desktop-brand-copy {
   max-width: 480px;
   margin: 24px 0 0;
@@ -109,49 +115,29 @@ button {
   line-height: 1.45;
 }
 
-.home-video-panel {
-  position: relative;
-  overflow: hidden;
-  width: min(100%, 520px);
-  aspect-ratio: 16 / 10;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  background:
-    linear-gradient(130deg, rgba(255, 255, 255, 0.1), rgba(18, 18, 18, 0.1)),
-    radial-gradient(circle at 72% 20%, rgba(202, 184, 136, 0.5), transparent 24%),
-    linear-gradient(135deg, #f9f7f2 0%, #e9e5dc 48%, #ffffff 100%);
+.home-editorial-grid {
+  display: grid;
+  grid-template-columns: 1.18fr 0.82fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  width: min(100%, 560px);
+  aspect-ratio: 1.35 / 1;
+  gap: 10px;
 }
 
-.home-video-panel video {
-  position: absolute;
-  inset: 0;
+.home-editorial-grid img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  background: #f7f5f1;
 }
 
-.home-video-panel::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0) 25%, rgba(255, 255, 255, 0.78) 100%),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.12), transparent 45%);
+.home-editorial-main {
+  grid-row: 1 / span 2;
 }
 
-.home-video-overlay {
-  position: absolute;
-  left: 22px;
-  right: 22px;
-  bottom: 20px;
-  z-index: 1;
-  display: flex;
-  justify-content: space-between;
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.home-editorial-card {
+  min-height: 0;
 }
 
 .desktop-flow-list {
@@ -232,7 +218,7 @@ button {
 
 .n5-logo-image {
   display: block;
-  width: 156px;
+  width: 150px;
   height: auto;
 }
 
@@ -253,6 +239,28 @@ button {
   min-height: calc(min(760px, 100vh - 96px) - 75px);
   flex-direction: column;
   padding: 38px 0 0;
+}
+
+.entry-brand-visual {
+  display: none;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1.72 / 1;
+  margin-bottom: 28px;
+  background: #f5f2ec;
+}
+
+.entry-brand-visual img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.entry-logo-large {
+  display: block;
+  width: min(100%, 420px);
+  height: auto;
 }
 
 .entry-screen h1,
@@ -669,6 +677,11 @@ a:focus-visible {
     font-size: clamp(46px, 10vw, 74px);
   }
 
+  .home-editorial-grid {
+    width: min(100%, 680px);
+    aspect-ratio: 1.8 / 1;
+  }
+
   .desktop-brand-copy {
     max-width: 620px;
     margin-top: 16px;
@@ -743,6 +756,14 @@ a:focus-visible {
   .confirmation-screen {
     min-height: calc(100vh - 86px);
     padding: 28px 22px 22px;
+  }
+
+  .entry-brand-visual {
+    display: block;
+  }
+
+  .entry-logo-large {
+    width: min(100%, 330px);
   }
 
   .screen-content {

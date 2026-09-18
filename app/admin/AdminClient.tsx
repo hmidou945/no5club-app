@@ -127,7 +127,7 @@ export function AdminClient() {
       <main className="min-h-screen bg-white text-[#121212]">
         <section className="mx-auto grid min-h-screen w-full max-w-[1180px] grid-cols-[0.9fr_1fr] items-center gap-16 px-8 py-10 max-[860px]:grid-cols-1 max-[620px]:px-5">
           <div>
-            <img alt="Nº5 CLUB" className="h-auto w-[260px] max-w-full" src="/n5club-logo.png" />
+            <img alt="Nº5 CLUB" className="h-auto w-[260px] max-w-full" src="/n5club-logo-clean.png" />
             <p className="mt-14 text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
               Admin portal
             </p>
@@ -222,7 +222,7 @@ export function AdminClient() {
       <section className="mx-auto w-full max-w-[1440px] px-8 py-8 max-[720px]:px-4">
         <header className="flex items-start justify-between gap-6 border-b border-[#e8e3da] pb-7 max-[760px]:block">
           <div>
-            <img alt="Nº5 CLUB" className="h-auto w-[180px]" src="/n5club-logo.png" />
+            <img alt="Nº5 CLUB" className="h-auto w-[180px]" src="/n5club-logo-clean.png" />
             <p className="mt-7 text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
               Dashboard
             </p>
