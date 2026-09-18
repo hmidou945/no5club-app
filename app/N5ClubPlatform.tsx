@@ -438,9 +438,11 @@ function EntryScreen({
   return (
     <section className="entry-screen">
       <div className="entry-brand-visual" aria-hidden="true">
-        <img alt="" src="/n5club-apply-banner.png" />
+        <img alt="" src="/n5club-join-portrait.png" />
+        <img alt="" src="/n5club-welcome-card.png" />
+        <img alt="" src="/n5club-model-polaroid.png" />
       </div>
-      <div>
+      <div className="entry-logo-block">
         <img
           alt="Nº5 CLUB"
           className="entry-logo-large"
