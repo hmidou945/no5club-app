@@ -78,6 +78,16 @@ const businessNeeds = ["Influencers", "Models", "UGC Creators", "Content Creator
 export function N5ClubPlatform() {
   const [path, setPath] = useState<Path>("entry");
   const [creatorStep, setCreatorStep] = useState(0);
+  const [creatorSelections, setCreatorSelections] = useState<Record<number, string[]>>(() =>
+    Object.fromEntries(
+      creatorSteps.map((step, index) => [
+        index,
+        "selected" in step ? [...step.selected] : [],
+      ]),
+    ),
+  );
+  const [businessCategoriesSelected, setBusinessCategoriesSelected] = useState(["Clinic"]);
+  const [businessNeedsSelected, setBusinessNeedsSelected] = useState(["Influencers"]);
 
   const currentStep = creatorSteps[creatorStep];
   const isCreator = path === "creator";
@@ -106,6 +116,10 @@ export function N5ClubPlatform() {
       setPath("entry");
       setCreatorStep(0);
     }
+  }
+
+  function toggleCreatorOption(option: string) {
+    setCreatorSelections((current) => toggleSelection(current, creatorStep, option));
   }
 
   return (
@@ -160,11 +174,26 @@ export function N5ClubPlatform() {
               )}
 
               {path === "creator" && (
-                <CreatorStepScreen step={currentStep} onContinue={advanceCreator} />
+                <CreatorStepScreen
+                  onContinue={advanceCreator}
+                  onToggle={toggleCreatorOption}
+                  selected={creatorSelections[creatorStep] ?? []}
+                  step={currentStep}
+                />
               )}
 
               {path === "business" && (
-                <BusinessScreen onContinue={() => setPath("done")} />
+                <BusinessScreen
+                  categoriesSelected={businessCategoriesSelected}
+                  needsSelected={businessNeedsSelected}
+                  onContinue={() => setPath("done")}
+                  onToggleCategory={(option) =>
+                    setBusinessCategoriesSelected((current) => toggleListSelection(current, option))
+                  }
+                  onToggleNeed={(option) =>
+                    setBusinessNeedsSelected((current) => toggleListSelection(current, option))
+                  }
+                />
               )}
 
               {path === "done" && <ConfirmationScreen onReset={() => setPath("entry")} />}
@@ -174,6 +203,20 @@ export function N5ClubPlatform() {
       </div>
     </main>
   );
+}
+
+function toggleSelection(current: Record<number, string[]>, index: number, option: string) {
+  return {
+    ...current,
+    [index]: toggleListSelection(current[index] ?? [], option),
+  };
+}
+
+function toggleListSelection(current: string[], option: string) {
+  if (current.includes(option)) {
+    return current.filter((item) => item !== option);
+  }
+  return [...current, option];
 }
 
 function Logo() {
@@ -214,9 +257,13 @@ function EntryScreen({
 
 function CreatorStepScreen({
   onContinue,
+  onToggle,
+  selected,
   step,
 }: {
   onContinue: () => void;
+  onToggle: (option: string) => void;
+  selected: readonly string[];
   step: (typeof creatorSteps)[number];
 }) {
   return (
@@ -227,14 +274,24 @@ function CreatorStepScreen({
       </div>
 
       {step.kind === "chips" && (
-        <ChipGroup options={step.options} selected={step.selected} />
+        <ChipGroup onToggle={onToggle} options={step.options} selected={selected} />
       )}
 
       {step.kind === "platforms" && (
         <div className="stacked-flow">
-          <ChipGroup options={step.options} selected={step.selected} />
-          <FormField label="Instagram" placeholder="@yourusername" />
-          <FormField label="TikTok" placeholder="@yourusername" />
+          <ChipGroup onToggle={onToggle} options={step.options} selected={selected} />
+          {selected.includes("Instagram") && (
+            <FormField label="Instagram" placeholder="@yourusername" />
+          )}
+          {selected.includes("TikTok") && (
+            <FormField label="TikTok" placeholder="@yourusername" />
+          )}
+          {selected.includes("YouTube") && (
+            <FormField label="YouTube" placeholder="@yourchannel" />
+          )}
+          {selected.includes("Snapchat") && (
+            <FormField label="Snapchat" placeholder="@yourusername" />
+          )}
           <p className="muted-note">Fields appear only for the platforms selected above.</p>
         </div>
       )}
@@ -257,10 +314,14 @@ function CreatorStepScreen({
 
       {step.kind === "collaborations" && (
         <div className="stacked-flow">
-          <ChipGroup options={step.options} selected={step.selected} />
+          <ChipGroup onToggle={onToggle} options={step.options} selected={selected} />
           <div>
             <p className="field-label">Availability</p>
-            <ChipGroup options={["Available", "Limited", "Not Available"]} selected={["Available"]} />
+            <ChipGroup
+              onToggle={() => undefined}
+              options={["Available", "Limited", "Not Available"]}
+              selected={["Available"]}
+            />
           </div>
         </div>
       )}
@@ -272,21 +333,38 @@ function CreatorStepScreen({
   );
 }
 
-function BusinessScreen({ onContinue }: { onContinue: () => void }) {
+function BusinessScreen({
+  categoriesSelected,
+  needsSelected,
+  onContinue,
+  onToggleCategory,
+  onToggleNeed,
+}: {
+  categoriesSelected: readonly string[];
+  needsSelected: readonly string[];
+  onContinue: () => void;
+  onToggleCategory: (option: string) => void;
+  onToggleNeed: (option: string) => void;
+}) {
   return (
     <section className="flow-screen">
       <div className="flow-copy">
         <h1>Tell us about your business</h1>
         <p>Select your category.</p>
       </div>
-      <ChipGroup options={businessCategories} selected={["Clinic"]} />
+      <ChipGroup
+        onToggle={onToggleCategory}
+        options={businessCategories}
+        selected={categoriesSelected}
+      />
       <div className="business-needs">
         <p className="field-label">What are you looking for?</p>
         <div className="pill-grid">
-          {businessNeeds.map((need, index) => (
+          {businessNeeds.map((need) => (
             <button
-              className={index === 0 ? "wide-pill selected" : "wide-pill"}
+              className={needsSelected.includes(need) ? "wide-pill selected" : "wide-pill"}
               key={need}
+              onClick={() => onToggleNeed(need)}
               type="button"
             >
               {need}
@@ -318,9 +396,11 @@ function ConfirmationScreen({ onReset }: { onReset: () => void }) {
 }
 
 function ChipGroup({
+  onToggle,
   options,
   selected,
 }: {
+  onToggle: (option: string) => void;
   options: readonly string[];
   selected: readonly string[];
 }) {
@@ -330,6 +410,7 @@ function ChipGroup({
         <button
           className={selected.includes(option) ? "chip selected" : "chip"}
           key={option}
+          onClick={() => onToggle(option)}
           type="button"
         >
           {option}
