@@ -100,6 +100,8 @@ const creatorSteps = [
 
 const businessCategories = ["Clinic", "Wellness", "Pilates", "Fitness", "Beauty", "Hospitality", "Other"];
 const businessNeeds = ["Influencers", "Models", "UGC Creators", "Content Creators"];
+const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud";
 
 export function N5ClubPlatform() {
   const [path, setPath] = useState<Path>("entry");
@@ -351,8 +353,9 @@ function toggleListSelection(current: string[], option: string) {
 }
 
 async function insertSupabaseRow(table: string, payload: Record<string, unknown>) {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || SUPABASE_URL;
+  const publishableKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY;
   const supabaseUrl = rawUrl?.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
 
   if (!supabaseUrl || !publishableKey) {
@@ -371,7 +374,8 @@ async function insertSupabaseRow(table: string, payload: Record<string, unknown>
   });
 
   if (!response.ok) {
-    throw new Error(`Supabase insert failed: ${response.status}`);
+    const message = await response.text();
+    throw new Error(`Supabase insert failed: ${response.status} ${message}`);
   }
 }
 
