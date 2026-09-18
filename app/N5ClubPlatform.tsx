@@ -346,7 +346,7 @@ function DesktopHomePanel() {
         <img
           alt="Nº5 CLUB"
           className="desktop-hero-logo"
-          src="/n5club-logo-clean.png"
+          src="/n5club-wordmark.png"
         />
         <p className="desktop-brand-copy">
           Elevating visibility for beauty, lifestyle and premium brands through curated creators.
@@ -423,7 +423,7 @@ async function insertSupabaseRow(table: string, payload: Record<string, unknown>
 function Logo() {
   return (
     <span className="n5-logo">
-      <img alt="Nº5 CLUB" className="n5-logo-image" src="/n5club-logo-clean.png" />
+      <img alt="Nº5 CLUB" className="n5-logo-image" src="/n5club-wordmark.png" />
     </span>
   );
 }
@@ -444,7 +444,7 @@ function EntryScreen({
         <img
           alt="Nº5 CLUB"
           className="entry-logo-large"
-          src="/n5club-logo-clean.png"
+          src="/n5club-wordmark.png"
         />
         <p className="subtitle">Elevating visibility for your brand.</p>
       </div>
