@@ -250,28 +250,10 @@ export function N5ClubPlatform() {
   }
 
   return (
-    <main className="platform-shell">
+    <main className={path === "entry" ? "platform-shell entry-mode" : "platform-shell"}>
       <div className="desktop-platform-layout">
         <aside className="desktop-brand-panel" aria-label="Nº5 CLUB platform overview">
-          <Logo />
-          <div>
-            <p className="desktop-kicker">Member Platform</p>
-            <h1>Nº5 CLUB</h1>
-            <p className="desktop-brand-copy">
-              Creator onboarding, business requests, and internal talent data in one controlled flow.
-            </p>
-          </div>
-          <div className="desktop-flow-list" aria-label="Platform modules">
-            {["Entry", "Profile", "Insights", "Rates", "Admin"].map((item, index) => (
-              <span className="desktop-flow-item" key={item}>
-                <em>{String(index + 1).padStart(2, "0")}</em>
-                {item}
-              </span>
-            ))}
-          </div>
-          <a className="desktop-admin-link" href="/admin">
-            Admin access
-          </a>
+          {path === "entry" ? <DesktopHomePanel /> : <DesktopFlowPanel />}
         </aside>
 
         <section className="phone-stage" aria-label="Nº5 CLUB member platform preview">
@@ -338,6 +320,58 @@ export function N5ClubPlatform() {
   );
 }
 
+function DesktopHomePanel() {
+  return (
+    <>
+      <Logo />
+      <div className="home-video-panel" aria-hidden="true">
+        <video autoPlay loop muted playsInline poster="">
+          <source src="/n5club-hero.mp4" type="video/mp4" />
+        </video>
+        <div className="home-video-overlay">
+          <span>Dubai · Creators · Brands</span>
+        </div>
+      </div>
+      <div>
+        <p className="desktop-kicker">Nº5 CLUB Platform</p>
+        <h1>Elevating visibility for your brand.</h1>
+        <p className="desktop-brand-copy">
+          A curated network for creators, models, UGC talent and premium businesses.
+        </p>
+      </div>
+      <a className="desktop-admin-link" href="/admin">
+        Admin access
+      </a>
+    </>
+  );
+}
+
+function DesktopFlowPanel() {
+  return (
+    <>
+      <Logo />
+      <div>
+        <p className="desktop-kicker">Member Platform</p>
+        <h1>Nº5 CLUB</h1>
+        <p className="desktop-brand-copy">
+          Creator onboarding, business requests, and internal talent data in one controlled flow.
+        </p>
+      </div>
+      <div className="desktop-flow-list" aria-label="Platform modules">
+        {["Entry", "Profile", "Insights", "Rates", "Admin"].map((item, index) => (
+          <span className="desktop-flow-item" key={item}>
+            <em>{String(index + 1).padStart(2, "0")}</em>
+            {item}
+          </span>
+        ))}
+      </div>
+      <a className="desktop-admin-link" href="/admin">
+        Admin access
+      </a>
+    </>
+  );
+}
+
 function toggleSelection(current: Record<number, string[]>, index: number, option: string) {
   return {
     ...current,
@@ -399,16 +433,16 @@ function EntryScreen({
     <section className="entry-screen">
       <div>
         <h1>Nº5 CLUB</h1>
-        <p className="subtitle">Connect. Create. Collaborate.</p>
+        <p className="subtitle">Elevating visibility for your brand.</p>
       </div>
       <div className="entry-actions">
         <button className="choice-card light" onClick={onCreator} type="button">
           <strong>I&apos;M A CREATOR</strong>
-          <span>Join our curated creator network</span>
+          <span>Join the curated Nº5 talent network</span>
         </button>
         <button className="choice-card dark" onClick={onBusiness} type="button">
           <strong>I&apos;M A BUSINESS</strong>
-          <span>Work with Nº5 CLUB creators</span>
+          <span>Book premium creators for your brand</span>
         </button>
       </div>
     </section>

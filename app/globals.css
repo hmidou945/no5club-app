@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f3f0eb;
+  --background: #ffffff;
   --foreground: #121212;
   --ink: #121212;
-  --paper: #f6f3ee;
-  --muted: #77746d;
-  --soft: #ebe7e0;
-  --line: #ded8cf;
-  --gold: #c6b27f;
+  --paper: #ffffff;
+  --muted: #6f6f6f;
+  --soft: #f3f2ef;
+  --line: #e8e3da;
+  --gold: #b9a66d;
 }
 
 @theme inline {
@@ -47,29 +47,36 @@ button {
 .platform-shell {
   min-height: 100vh;
   background:
-    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.72), transparent 38%),
+    radial-gradient(circle at 20% 0%, rgba(247, 243, 235, 0.75), transparent 34%),
+    linear-gradient(120deg, #ffffff 0%, #ffffff 54%, #fbfaf7 100%),
     var(--background);
   color: var(--ink);
 }
 
+.platform-shell.entry-mode {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(229, 219, 198, 0.4), transparent 28%),
+    linear-gradient(135deg, #ffffff 0%, #ffffff 48%, #f7f5f0 100%);
+}
+
 .desktop-platform-layout {
   display: grid;
-  grid-template-columns: minmax(340px, 0.86fr) minmax(390px, 1fr);
+  grid-template-columns: minmax(360px, 0.9fr) minmax(420px, 1fr);
   align-items: center;
   min-height: 100vh;
-  max-width: 1320px;
+  max-width: 1480px;
   margin: 0 auto;
-  gap: clamp(36px, 6vw, 84px);
-  padding: clamp(32px, 5vw, 64px);
+  gap: clamp(42px, 7vw, 110px);
+  padding: clamp(34px, 5vw, 72px);
 }
 
 .desktop-brand-panel {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  max-width: 520px;
-  min-height: min(760px, calc(100vh - 96px));
-  gap: 34px;
+  max-width: 560px;
+  min-height: min(820px, calc(100vh - 96px));
+  gap: 28px;
 }
 
 .desktop-brand-panel .n5-logo span:first-child {
@@ -92,18 +99,63 @@ button {
 .desktop-brand-panel h1 {
   margin: 0;
   color: var(--ink);
-  font-size: clamp(70px, 9vw, 118px);
+  font-size: clamp(58px, 7vw, 104px);
   font-weight: 800;
-  letter-spacing: -0.055em;
-  line-height: 0.86;
+  letter-spacing: -0.052em;
+  line-height: 0.9;
 }
 
 .desktop-brand-copy {
-  max-width: 430px;
+  max-width: 480px;
   margin: 24px 0 0;
   color: var(--muted);
   font-size: 20px;
   line-height: 1.45;
+}
+
+.home-video-panel {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 520px);
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background:
+    linear-gradient(130deg, rgba(255, 255, 255, 0.1), rgba(18, 18, 18, 0.1)),
+    radial-gradient(circle at 72% 20%, rgba(202, 184, 136, 0.5), transparent 24%),
+    linear-gradient(135deg, #f9f7f2 0%, #e9e5dc 48%, #ffffff 100%);
+}
+
+.home-video-panel video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-video-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0) 25%, rgba(255, 255, 255, 0.78) 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.12), transparent 45%);
+}
+
+.home-video-overlay {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 20px;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .desktop-flow-list {
@@ -144,6 +196,16 @@ button {
   font-weight: 800;
   padding: 0 22px;
   text-decoration: none;
+  transition:
+    background 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.desktop-admin-link:hover {
+  background: var(--ink);
+  color: #fff;
+  transform: translateY(-1px);
 }
 
 .phone-stage {
@@ -161,7 +223,7 @@ button {
   width: min(680px, 100%);
   overflow: visible;
   border: 0;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid rgba(232, 227, 218, 0.9);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -179,7 +241,7 @@ button {
   justify-content: space-between;
   margin: 0;
   padding: 0 0 22px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid rgba(232, 227, 218, 0.9);
 }
 
 .logo-button {
@@ -232,7 +294,7 @@ button {
 .confirmation-copy h1 {
   margin: 0;
   color: var(--ink);
-  font-size: clamp(42px, 11vw, 52px);
+  font-size: clamp(44px, 8vw, 68px);
   font-weight: 800;
   letter-spacing: -0.045em;
   line-height: 0.94;
@@ -243,27 +305,35 @@ button {
 .confirmation-copy span {
   margin: 18px 0 0;
   color: var(--muted);
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.45;
 }
 
 .entry-actions {
   display: grid;
-  gap: 18px;
-  margin-top: 42px;
+  gap: 14px;
+  margin-top: 52px;
   max-width: 520px;
 }
 
 .choice-card {
   display: grid;
-  min-height: 76px;
+  min-height: 86px;
   border-radius: 999px;
-  padding: 18px 22px;
+  padding: 20px 28px;
   text-align: left;
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    transform 180ms ease;
+}
+
+.choice-card:hover {
+  transform: translateY(-2px);
 }
 
 .choice-card strong {
-  font-size: 17px;
+  font-size: 18px;
   letter-spacing: -0.02em;
 }
 
@@ -313,6 +383,15 @@ button {
   color: var(--ink);
   padding: 0 22px;
   font-size: 16px;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.chip:hover,
+.wide-pill:hover {
+  transform: translateY(-1px);
 }
 
 .chip.selected,
@@ -344,7 +423,7 @@ button {
 .mobile-field input {
   min-height: 48px;
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid #e2ded6;
   border-radius: 999px;
   background: #fff;
   color: var(--ink);
@@ -366,7 +445,7 @@ button {
 
 .upload-tile {
   border: 0;
-  background: #dfd9cf;
+  background: #f1eee8;
   color: var(--muted);
   font-weight: 800;
 }
@@ -429,7 +508,7 @@ button {
   display: grid;
   min-height: 64px;
   place-items: center;
-  border: 1px solid var(--line);
+  border: 1px solid #e2ded6;
   border-radius: 999px;
   background: #fff;
   color: var(--ink);
@@ -589,7 +668,7 @@ a:focus-visible {
   }
 
   .desktop-brand-panel h1 {
-    font-size: clamp(52px, 12vw, 82px);
+    font-size: clamp(46px, 10vw, 74px);
   }
 
   .desktop-brand-copy {
@@ -645,6 +724,10 @@ a:focus-visible {
     background: var(--paper);
     box-shadow: none;
     padding-left: 0;
+  }
+
+  .platform-shell.entry-mode {
+    background: #fff;
   }
 
   .phone-notch {
