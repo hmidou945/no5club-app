@@ -445,36 +445,266 @@ button {
 }
 
 .nationality-select-shell {
+  position: relative;
+}
+
+.nationality-trigger {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   min-height: 48px;
   width: 100%;
   border: 1px solid #e2ded6;
   border-radius: 999px;
   background: #fff;
-  padding: 0 14px 0 16px;
+  color: var(--ink);
+  gap: 11px;
+  padding: 0 18px;
+  text-align: left;
 }
 
-.nationality-select-shell:focus-within {
+.nationality-trigger::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.nationality-trigger:focus {
   border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(198, 178, 127, 0.18);
+  outline: none;
 }
 
-.nationality-select-shell strong {
-  min-width: 28px;
-  font-size: 19px;
-  line-height: 1;
+.nationality-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  width: 100%;
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid #d8cfbd;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 18px 42px rgba(18, 18, 18, 0.16);
+  padding: 8px;
 }
 
-.nationality-select-shell select {
-  min-height: 46px;
+.nationality-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 42px;
   width: 100%;
   border: 0;
-  background: transparent;
+  border-radius: 14px;
+  background: #fff;
   color: var(--ink);
-  font-size: 16px;
-  outline: none;
+  gap: 11px;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.nationality-option:hover,
+.nationality-option[aria-selected="true"] {
+  background: #f3f2ef;
+}
+
+.flag-badge {
+  position: relative;
+  display: inline-block;
+  width: 27px;
+  height: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(18, 18, 18, 0.12);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.flag-empty,
+.flag-other {
+  background:
+    radial-gradient(circle at 50% 50%, #f7f5f0 0 34%, transparent 35%),
+    linear-gradient(135deg, #c6b27f, #f3f2ef);
+}
+
+.flag-ae {
+  background:
+    linear-gradient(90deg, #ce1126 0 26%, transparent 26%),
+    linear-gradient(180deg, #009a44 0 33.3%, #fff 33.3% 66.6%, #000 66.6%);
+}
+
+.flag-fr {
+  background: linear-gradient(90deg, #0055a4 0 33.3%, #fff 33.3% 66.6%, #ef4135 66.6%);
+}
+
+.flag-ma,
+.flag-tn {
+  background: #c1272d;
+}
+
+.flag-ma::after {
+  content: "★";
+  position: absolute;
+  inset: 0;
+  color: #006233;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.flag-dz {
+  background:
+    radial-gradient(circle at 54% 50%, #d21034 0 17%, transparent 18%),
+    linear-gradient(90deg, #006233 0 50%, #fff 50%);
+}
+
+.flag-tn::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.flag-tn::after {
+  content: "★";
+  position: absolute;
+  inset: 0;
+  color: #c1272d;
+  font-size: 8px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.flag-lb {
+  background:
+    linear-gradient(180deg, #ed1c24 0 25%, #fff 25% 75%, #ed1c24 75%);
+}
+
+.flag-lb::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 5px;
+  width: 0;
+  height: 0;
+  border-right: 4px solid transparent;
+  border-bottom: 8px solid #007a3d;
+  border-left: 4px solid transparent;
+}
+
+.flag-eg {
+  background:
+    radial-gradient(circle at 50% 50%, #c7a845 0 7%, transparent 8%),
+    linear-gradient(180deg, #ce1126 0 33.3%, #fff 33.3% 66.6%, #000 66.6%);
+}
+
+.flag-sa,
+.flag-pk {
+  background: #006c35;
+}
+
+.flag-sa::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 5px;
+  height: 2px;
+  background: #fff;
+}
+
+.flag-gb {
+  background:
+    linear-gradient(35deg, transparent 0 43%, #fff 43% 48%, #c8102e 48% 52%, #fff 52% 57%, transparent 57%),
+    linear-gradient(-35deg, transparent 0 43%, #fff 43% 48%, #c8102e 48% 52%, #fff 52% 57%, transparent 57%),
+    linear-gradient(90deg, transparent 0 42%, #fff 42% 58%, transparent 58%),
+    linear-gradient(180deg, transparent 0 38%, #fff 38% 62%, transparent 62%),
+    linear-gradient(90deg, transparent 0 46%, #c8102e 46% 54%, transparent 54%),
+    linear-gradient(180deg, transparent 0 43%, #c8102e 43% 57%, transparent 57%),
+    #012169;
+}
+
+.flag-us {
+  background:
+    linear-gradient(90deg, #3c3b6e 0 42%, transparent 42%),
+    repeating-linear-gradient(180deg, #b22234 0 2px, #fff 2px 4px);
+}
+
+.flag-ca {
+  background: linear-gradient(90deg, #d52b1e 0 27%, #fff 27% 73%, #d52b1e 73%);
+}
+
+.flag-ca::after {
+  content: "◆";
+  position: absolute;
+  inset: 0;
+  color: #d52b1e;
+  font-size: 9px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.flag-it {
+  background: linear-gradient(90deg, #009246 0 33.3%, #fff 33.3% 66.6%, #ce2b37 66.6%);
+}
+
+.flag-es {
+  background: linear-gradient(180deg, #aa151b 0 25%, #f1bf00 25% 75%, #aa151b 75%);
+}
+
+.flag-de {
+  background: linear-gradient(180deg, #000 0 33.3%, #dd0000 33.3% 66.6%, #ffce00 66.6%);
+}
+
+.flag-in {
+  background:
+    radial-gradient(circle at 50% 50%, #06038d 0 9%, transparent 10%),
+    linear-gradient(180deg, #ff9933 0 33.3%, #fff 33.3% 66.6%, #138808 66.6%);
+}
+
+.flag-pk::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 0;
+  width: 25%;
+  background: #fff;
+}
+
+.flag-pk::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 13px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: -2px 0 0 1px #fff;
+}
+
+.flag-ph {
+  background:
+    linear-gradient(90deg, #fff 0 38%, transparent 38%),
+    linear-gradient(180deg, #0038a8 0 50%, #ce1126 50%);
+}
+
+.flag-ph::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fcd116;
 }
 
 .muted-note {

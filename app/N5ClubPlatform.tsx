@@ -102,24 +102,24 @@ const creatorSteps = [
 const businessCategories = ["Clinic", "Wellness", "Pilates", "Fitness", "Beauty", "Hospitality", "Other"];
 const businessNeeds = ["Influencers", "Models", "UGC Creators", "Content Creators"];
 const nationalities = [
-  { flag: "🇦🇪", label: "Emirati" },
-  { flag: "🇫🇷", label: "French" },
-  { flag: "🇲🇦", label: "Moroccan" },
-  { flag: "🇩🇿", label: "Algerian" },
-  { flag: "🇹🇳", label: "Tunisian" },
-  { flag: "🇱🇧", label: "Lebanese" },
-  { flag: "🇪🇬", label: "Egyptian" },
-  { flag: "🇸🇦", label: "Saudi" },
-  { flag: "🇬🇧", label: "British" },
-  { flag: "🇺🇸", label: "American" },
-  { flag: "🇨🇦", label: "Canadian" },
-  { flag: "🇮🇹", label: "Italian" },
-  { flag: "🇪🇸", label: "Spanish" },
-  { flag: "🇩🇪", label: "German" },
-  { flag: "🇮🇳", label: "Indian" },
-  { flag: "🇵🇰", label: "Pakistani" },
-  { flag: "🇵🇭", label: "Filipino" },
-  { flag: "🌍", label: "Other" },
+  { code: "ae", label: "Emirati" },
+  { code: "fr", label: "French" },
+  { code: "ma", label: "Moroccan" },
+  { code: "dz", label: "Algerian" },
+  { code: "tn", label: "Tunisian" },
+  { code: "lb", label: "Lebanese" },
+  { code: "eg", label: "Egyptian" },
+  { code: "sa", label: "Saudi" },
+  { code: "gb", label: "British" },
+  { code: "us", label: "American" },
+  { code: "ca", label: "Canadian" },
+  { code: "it", label: "Italian" },
+  { code: "es", label: "Spanish" },
+  { code: "de", label: "German" },
+  { code: "in", label: "Indian" },
+  { code: "pk", label: "Pakistani" },
+  { code: "ph", label: "Filipino" },
+  { code: "other", label: "Other" },
 ];
 const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud";
@@ -922,27 +922,60 @@ function NationalitySelect({
   onChange: (value: string) => void;
   value: string;
 }) {
+  const [isOpen, setIsOpen] = useState(false);
   const selectedNationality = nationalities.find((nationality) => nationality.label === value);
 
   return (
-    <label className="mobile-field nationality-field">
+    <div className="mobile-field nationality-field">
       <span>Nationality</span>
       <div className="nationality-select-shell">
-        <strong aria-hidden="true">{selectedNationality?.flag ?? "🏳️"}</strong>
-        <select
-          aria-label="Nationality"
-          onChange={(event) => onChange(event.target.value)}
-          value={value}
+        <button
+          aria-expanded={isOpen}
+          aria-haspopup="listbox"
+          className="nationality-trigger"
+          onClick={() => setIsOpen((current) => !current)}
+          type="button"
         >
-          <option value="">Select your nationality</option>
-          {nationalities.map((nationality) => (
-            <option key={nationality.label} value={nationality.label}>
-              {nationality.flag} {nationality.label}
-            </option>
-          ))}
-        </select>
+          <span
+            aria-hidden="true"
+            className={`flag-badge flag-${selectedNationality?.code ?? "empty"}`}
+          />
+          <span>{selectedNationality?.label ?? "Select your nationality"}</span>
+        </button>
+        {isOpen && (
+          <div className="nationality-menu" role="listbox">
+            <button
+              className="nationality-option"
+              onClick={() => {
+                onChange("");
+                setIsOpen(false);
+              }}
+              role="option"
+              type="button"
+            >
+              <span aria-hidden="true" className="flag-badge flag-empty" />
+              Select your nationality
+            </button>
+            {nationalities.map((nationality) => (
+              <button
+                aria-selected={value === nationality.label}
+                className="nationality-option"
+                key={nationality.label}
+                onClick={() => {
+                  onChange(nationality.label);
+                  setIsOpen(false);
+                }}
+                role="option"
+                type="button"
+              >
+                <span aria-hidden="true" className={`flag-badge flag-${nationality.code}`} />
+                {nationality.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-    </label>
+    </div>
   );
 }
 
