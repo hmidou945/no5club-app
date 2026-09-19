@@ -381,7 +381,11 @@ async function createSignedStorageUrl(bucket: string, path: string, accessToken:
   const signedUrl = result.signedURL ?? result.signedUrl;
   if (!signedUrl) return undefined;
 
-  return signedUrl.startsWith("http") ? signedUrl : `${SUPABASE_URL}${signedUrl}`;
+  if (signedUrl.startsWith("http")) return signedUrl;
+  if (signedUrl.startsWith("/storage/v1/")) return `${SUPABASE_URL}${signedUrl}`;
+  if (signedUrl.startsWith("/")) return `${SUPABASE_URL}/storage/v1${signedUrl}`;
+
+  return `${SUPABASE_URL}/storage/v1/${signedUrl}`;
 }
 
 function CreatorTable({ creators }: { creators: CreatorApplication[] }) {
