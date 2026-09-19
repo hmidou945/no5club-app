@@ -117,6 +117,7 @@ export function N5ClubPlatform() {
   const [businessCategoriesSelected, setBusinessCategoriesSelected] = useState(["Clinic"]);
   const [businessNeedsSelected, setBusinessNeedsSelected] = useState(["Influencers"]);
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
   const [creatorForm, setCreatorForm] = useState<CreatorForm>({
     firstName: "",
     lastName: "",
@@ -197,7 +198,11 @@ export function N5ClubPlatform() {
   async function submitCreatorApplication() {
     setSubmitState("submitting");
     try {
-      await insertSupabaseRow("creator_applications", {
+      const profilePhotoPath = profilePhotoFile
+        ? await uploadSupabaseFile("creator-uploads", createUploadPath(profilePhotoFile), profilePhotoFile)
+        : null;
+
+      const payload: Record<string, unknown> = {
         first_name: creatorForm.firstName,
         last_name: creatorForm.lastName,
         email: creatorForm.email,
@@ -219,7 +224,13 @@ export function N5ClubPlatform() {
         rates: creatorForm.rates,
         collaboration_types: creatorSelections[6] ?? [],
         availability: creatorForm.availability,
-      });
+      };
+
+      if (profilePhotoPath) {
+        payload.profile_photo_path = profilePhotoPath;
+      }
+
+      await insertSupabaseRow("creator_applications", payload);
       setSubmitState("idle");
       setPath("done");
     } catch (error) {
@@ -286,8 +297,10 @@ export function N5ClubPlatform() {
                 <CreatorStepScreen
                   creatorForm={creatorForm}
                   onContinue={advanceCreator}
+                  onProfilePhotoChange={setProfilePhotoFile}
                   onUpdateCreator={updateCreatorField}
                   onToggle={toggleCreatorOption}
+                  profilePhotoName={profilePhotoFile?.name ?? ""}
                   selected={creatorSelections[creatorStep] ?? []}
                   submitState={submitState}
                   step={currentStep}
@@ -420,6 +433,41 @@ async function insertSupabaseRow(table: string, payload: Record<string, unknown>
   }
 }
 
+async function uploadSupabaseFile(bucket: string, path: string, file: File) {
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || SUPABASE_URL;
+  const publishableKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY;
+  const supabaseUrl = rawUrl?.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+
+  if (!supabaseUrl || !publishableKey) {
+    throw new Error("Missing Supabase public environment variables.");
+  }
+
+  const response = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${encodedPath}`, {
+    method: "POST",
+    headers: {
+      apikey: publishableKey,
+      Authorization: `Bearer ${publishableKey}`,
+      "Content-Type": file.type || "application/octet-stream",
+      "x-upsert": "false",
+    },
+    body: file,
+  });
+
+  if (!response.ok) {
+    const message = await response.text();
+    throw new Error(`Supabase upload failed: ${response.status} ${message}`);
+  }
+
+  return path;
+}
+
+function createUploadPath(file: File) {
+  const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  return `profile-photos/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+}
+
 function Logo() {
   return (
     <span className="n5-logo">
@@ -467,16 +515,20 @@ function EntryScreen({
 function CreatorStepScreen({
   creatorForm,
   onContinue,
+  onProfilePhotoChange,
   onToggle,
   onUpdateCreator,
+  profilePhotoName,
   selected,
   submitState,
   step,
 }: {
   creatorForm: CreatorForm;
   onContinue: () => void | Promise<void>;
+  onProfilePhotoChange: (file: File | null) => void;
   onToggle: (option: string) => void;
   onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
+  profilePhotoName: string;
   selected: readonly string[];
   submitState: SubmitState;
   step: (typeof creatorSteps)[number];
@@ -587,7 +639,15 @@ function CreatorStepScreen({
           />
           <div>
             <p className="field-label">Profile photo</p>
-            <button className="upload-tile small" type="button">+ ADD</button>
+            <label className="upload-tile photo-upload">
+              <input
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => onProfilePhotoChange(event.target.files?.[0] ?? null)}
+                type="file"
+              />
+              <strong>{profilePhotoName ? "PHOTO ADDED" : "+ ADD"}</strong>
+              <span>{profilePhotoName || "JPG, PNG or WEBP"}</span>
+            </label>
           </div>
         </div>
       )}

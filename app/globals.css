@@ -440,6 +440,35 @@ button {
   border-radius: 22px;
 }
 
+.photo-upload {
+  display: inline-grid;
+  min-height: 92px;
+  min-width: 168px;
+  place-items: center;
+  border-radius: 22px;
+  padding: 16px;
+  text-align: center;
+}
+
+.photo-upload input {
+  display: none;
+}
+
+.photo-upload strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.photo-upload span {
+  max-width: 138px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .stat-grid,
 .rate-grid {
   display: grid;

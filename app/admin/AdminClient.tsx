@@ -29,6 +29,8 @@ type CreatorApplication = {
   rates: Record<string, string> | null;
   collaboration_types: string[] | null;
   availability: string | null;
+  profile_photo_path?: string | null;
+  profile_photo_url?: string;
   status: string | null;
 };
 
@@ -328,8 +330,16 @@ async function loadDashboardData(accessToken: string): Promise<DashboardData> {
     fetchSupabase<CreatorApplication>("creator_applications", accessToken),
     fetchSupabase<BusinessRequest>("business_requests", accessToken),
   ]);
+  const creatorsWithPhotos = await Promise.all(
+    creators.map(async (creator) => ({
+      ...creator,
+      profile_photo_url: creator.profile_photo_path
+        ? await createSignedStorageUrl("creator-uploads", creator.profile_photo_path, accessToken)
+        : undefined,
+    })),
+  );
 
-  return { creators, businesses };
+  return { creators: creatorsWithPhotos, businesses };
 }
 
 async function fetchSupabase<T>(table: string, accessToken: string): Promise<T[]> {
@@ -349,6 +359,29 @@ async function fetchSupabase<T>(table: string, accessToken: string): Promise<T[]
   }
 
   return response.json();
+}
+
+async function createSignedStorageUrl(bucket: string, path: string, accessToken: string) {
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${bucket}/${encodedPath}`, {
+    method: "POST",
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ expiresIn: 3600 }),
+  });
+
+  if (!response.ok) {
+    return undefined;
+  }
+
+  const result = await response.json();
+  const signedUrl = result.signedURL ?? result.signedUrl;
+  if (!signedUrl) return undefined;
+
+  return signedUrl.startsWith("http") ? signedUrl : `${SUPABASE_URL}${signedUrl}`;
 }
 
 function CreatorTable({ creators }: { creators: CreatorApplication[] }) {
@@ -373,11 +406,33 @@ function CreatorTable({ creators }: { creators: CreatorApplication[] }) {
           {creators.map((creator) => (
             <tr className="border-t border-[#e8e3da]" key={creator.id}>
               <td className="px-5 py-5 align-top">
-                <p className="font-semibold">
-                  {[creator.first_name, creator.last_name].filter(Boolean).join(" ") || "Unnamed"}
-                </p>
-                <p className="mt-1 text-[#6f6f6f]">{formatList(creator.creator_types)}</p>
-                <p className="mt-2 text-xs text-[#8a8a8a]">{formatDate(creator.created_at)}</p>
+                <div className="flex items-start gap-3">
+                  {creator.profile_photo_url ? (
+                    <a
+                      href={creator.profile_photo_url}
+                      rel="noreferrer"
+                      target="_blank"
+                      title="Open profile photo"
+                    >
+                      <img
+                        alt=""
+                        className="h-14 w-14 border border-[#e8e3da] object-cover"
+                        src={creator.profile_photo_url}
+                      />
+                    </a>
+                  ) : (
+                    <div className="grid h-14 w-14 place-items-center border border-[#e8e3da] bg-white text-xs font-bold text-[#6f6f6f]">
+                      NO
+                    </div>
+                  )}
+                  <div>
+                    <p className="font-semibold">
+                      {[creator.first_name, creator.last_name].filter(Boolean).join(" ") || "Unnamed"}
+                    </p>
+                    <p className="mt-1 text-[#6f6f6f]">{formatList(creator.creator_types)}</p>
+                    <p className="mt-2 text-xs text-[#8a8a8a]">{formatDate(creator.created_at)}</p>
+                  </div>
+                </div>
               </td>
               <td className="px-5 py-5 align-top">
                 <p>{creator.email || "-"}</p>
