@@ -20,6 +20,7 @@ type CreatorApplication = {
   email: string | null;
   phone: string | null;
   location: string | null;
+  nationality?: string | null;
   creator_types: string[] | null;
   interests: string[] | null;
   platforms: string[] | null;
@@ -442,6 +443,7 @@ function CreatorTable({ creators }: { creators: CreatorApplication[] }) {
                 <p>{creator.email || "-"}</p>
                 <p className="mt-1 text-[#6f6f6f]">{creator.phone || "-"}</p>
                 <p className="mt-1 text-[#6f6f6f]">{creator.location || "-"}</p>
+                <p className="mt-1 text-[#6f6f6f]">{creator.nationality || "-"}</p>
               </td>
               <td className="px-5 py-5 align-top">
                 <p>{formatList(creator.platforms)}</p>

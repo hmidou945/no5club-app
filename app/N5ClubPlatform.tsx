@@ -11,6 +11,7 @@ type CreatorForm = {
   email: string;
   phone: string;
   location: string;
+  nationality: string;
   socialHandles: Record<string, string>;
   followers: string;
   avgStoryViews: string;
@@ -100,6 +101,26 @@ const creatorSteps = [
 
 const businessCategories = ["Clinic", "Wellness", "Pilates", "Fitness", "Beauty", "Hospitality", "Other"];
 const businessNeeds = ["Influencers", "Models", "UGC Creators", "Content Creators"];
+const nationalities = [
+  { flag: "🇦🇪", label: "Emirati" },
+  { flag: "🇫🇷", label: "French" },
+  { flag: "🇲🇦", label: "Moroccan" },
+  { flag: "🇩🇿", label: "Algerian" },
+  { flag: "🇹🇳", label: "Tunisian" },
+  { flag: "🇱🇧", label: "Lebanese" },
+  { flag: "🇪🇬", label: "Egyptian" },
+  { flag: "🇸🇦", label: "Saudi" },
+  { flag: "🇬🇧", label: "British" },
+  { flag: "🇺🇸", label: "American" },
+  { flag: "🇨🇦", label: "Canadian" },
+  { flag: "🇮🇹", label: "Italian" },
+  { flag: "🇪🇸", label: "Spanish" },
+  { flag: "🇩🇪", label: "German" },
+  { flag: "🇮🇳", label: "Indian" },
+  { flag: "🇵🇰", label: "Pakistani" },
+  { flag: "🇵🇭", label: "Filipino" },
+  { flag: "🌍", label: "Other" },
+];
 const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud";
 
@@ -124,6 +145,7 @@ export function N5ClubPlatform() {
     email: "",
     phone: "",
     location: "Dubai, UAE",
+    nationality: "",
     socialHandles: {
       Instagram: "",
       TikTok: "",
@@ -208,6 +230,7 @@ export function N5ClubPlatform() {
         email: creatorForm.email,
         phone: creatorForm.phone,
         location: creatorForm.location,
+        nationality: creatorForm.nationality,
         creator_types: creatorSelections[0] ?? [],
         interests: creatorSelections[1] ?? [],
         platforms: creatorSelections[2] ?? [],
@@ -665,6 +688,10 @@ function CreatorStepScreen({
             placeholder="Dubai, UAE"
             value={creatorForm.location}
           />
+          <NationalitySelect
+            onChange={(value) => onUpdateCreator("nationality", value)}
+            value={creatorForm.nationality}
+          />
           <div>
             <p className="field-label">Profile photo</p>
             <label className="upload-tile photo-upload">
@@ -884,6 +911,37 @@ function FormField({
         type={type}
         value={value}
       />
+    </label>
+  );
+}
+
+function NationalitySelect({
+  onChange,
+  value,
+}: {
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  const selectedNationality = nationalities.find((nationality) => nationality.label === value);
+
+  return (
+    <label className="mobile-field nationality-field">
+      <span>Nationality</span>
+      <div className="nationality-select-shell">
+        <strong aria-hidden="true">{selectedNationality?.flag ?? "🏳️"}</strong>
+        <select
+          aria-label="Nationality"
+          onChange={(event) => onChange(event.target.value)}
+          value={value}
+        >
+          <option value="">Select your nationality</option>
+          {nationalities.map((nationality) => (
+            <option key={nationality.label} value={nationality.label}>
+              {nationality.flag} {nationality.label}
+            </option>
+          ))}
+        </select>
+      </div>
     </label>
   );
 }
