@@ -296,7 +296,9 @@ export function N5ClubPlatform() {
               {path === "creator" && (
                 <CreatorStepScreen
                   creatorForm={creatorForm}
+                  currentStepIndex={creatorStep}
                   onContinue={advanceCreator}
+                  onBack={goBack}
                   onProfilePhotoChange={setProfilePhotoFile}
                   onUpdateCreator={updateCreatorField}
                   onToggle={toggleCreatorOption}
@@ -514,6 +516,8 @@ function EntryScreen({
 
 function CreatorStepScreen({
   creatorForm,
+  currentStepIndex,
+  onBack,
   onContinue,
   onProfilePhotoChange,
   onToggle,
@@ -524,6 +528,8 @@ function CreatorStepScreen({
   step,
 }: {
   creatorForm: CreatorForm;
+  currentStepIndex: number;
+  onBack: () => void;
   onContinue: () => void | Promise<void>;
   onProfilePhotoChange: (file: File | null) => void;
   onToggle: (option: string) => void;
@@ -533,8 +539,30 @@ function CreatorStepScreen({
   submitState: SubmitState;
   step: (typeof creatorSteps)[number];
 }) {
+  const isLastStep = currentStepIndex === creatorSteps.length - 1;
+
   return (
     <section className="flow-screen">
+      <div className="step-nav" aria-label="Creator form navigation">
+        <button
+          className="step-nav-button"
+          disabled={currentStepIndex === 0 || submitState === "submitting"}
+          onClick={onBack}
+          type="button"
+        >
+          Previous
+        </button>
+        {!isLastStep && (
+          <button
+            className="step-nav-button"
+            disabled={submitState === "submitting"}
+            onClick={onContinue}
+            type="button"
+          >
+            Next
+          </button>
+        )}
+      </div>
       <div className="flow-copy">
         <h1>{step.title}</h1>
         {step.helper && <p>{step.helper}</p>}
