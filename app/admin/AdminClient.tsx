@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { useMemo, useState } from "react";
 
 const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud";
@@ -56,28 +57,50 @@ type DashboardData = {
   businesses: BusinessRequest[];
 };
 
+type ActiveView = "creators" | "businesses";
+
+const statusFilters = ["all", "new", "reviewed", "shortlisted", "contacted"] as const;
+
 export function AdminClient() {
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [session, setSession] = useState<Session | null>(null);
   const [data, setData] = useState<DashboardData>({ creators: [], businesses: [] });
-  const [activeView, setActiveView] = useState<"creators" | "businesses">("creators");
+  const [activeView, setActiveView] = useState<ActiveView>("creators");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<(typeof statusFilters)[number]>("all");
+  const [selectedCreatorId, setSelectedCreatorId] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const filteredCreators = useMemo(
+    () => filterCreators(data.creators, query, statusFilter),
+    [data.creators, query, statusFilter],
+  );
+  const filteredBusinesses = useMemo(
+    () => filterBusinesses(data.businesses, query, statusFilter),
+    [data.businesses, query, statusFilter],
+  );
+  const selectedCreator = useMemo(
+    () => filteredCreators.find((creator) => creator.id === selectedCreatorId) ?? filteredCreators[0] ?? null,
+    [filteredCreators, selectedCreatorId],
+  );
   const stats = useMemo(() => {
     const creators = data.creators.length;
     const businesses = data.businesses.length;
     const newCreators = data.creators.filter((item) => (item.status ?? "new") === "new").length;
+    const withRateCards = data.creators.filter((item) => Boolean(getRateCardPath(item))).length;
     return [
       ["Creators", String(creators)],
       ["Businesses", String(businesses)],
       ["New", String(newCreators)],
-      ["Total", String(creators + businesses)],
+      ["Rate cards", String(withRateCards)],
     ];
   }, [data]);
+
+  const activeCount = activeView === "creators" ? filteredCreators.length : filteredBusinesses.length;
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -223,8 +246,8 @@ export function AdminClient() {
   }
 
   return (
-    <main className="min-h-screen bg-white text-[#121212]">
-      <section className="mx-auto w-full max-w-[1440px] px-8 py-8 max-[720px]:px-4">
+    <main className="min-h-screen bg-[#f7f5f0] text-[#121212]">
+      <section className="mx-auto w-full max-w-[1540px] px-8 py-8 max-[720px]:px-4">
         <header className="flex items-start justify-between gap-6 border-b border-[#e8e3da] pb-7 max-[760px]:block">
           <div>
             <img alt="Nº5 CLUB" className="h-auto w-[180px]" src="/n5club-wordmark.png" />
@@ -253,33 +276,88 @@ export function AdminClient() {
 
         <div className="mt-7 grid grid-cols-4 gap-3 max-[840px]:grid-cols-2 max-[520px]:grid-cols-1">
           {stats.map(([label, value]) => (
-            <div className="border border-[#e8e3da] bg-[#fbfaf7] p-5" key={label}>
-              <p className="text-sm text-[#6f6f6f]">{label}</p>
+            <div className="border border-[#e8e3da] bg-white p-5" key={label}>
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">{label}</p>
               <p className="mt-3 text-4xl font-semibold tracking-[-0.04em]">{value}</p>
             </div>
           ))}
         </div>
 
-        <div className="mt-8 flex gap-2">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-2">
+            <button
+              className={activeView === "creators" ? "admin-tab active" : "admin-tab"}
+              onClick={() => {
+                setActiveView("creators");
+                setSelectedCreatorId(null);
+              }}
+            >
+              Creators
+            </button>
+            <button
+              className={activeView === "businesses" ? "admin-tab active" : "admin-tab"}
+              onClick={() => setActiveView("businesses")}
+            >
+              Businesses
+            </button>
+          </div>
           <button
-            className={activeView === "creators" ? "admin-tab active" : "admin-tab"}
-            onClick={() => setActiveView("creators")}
+            className="h-11 border border-[#d8d2c7] bg-white px-5 text-sm font-semibold"
+            onClick={() =>
+              exportCsv(
+                activeView,
+                activeView === "creators" ? filteredCreators : filteredBusinesses,
+              )
+            }
+            type="button"
           >
-            Creators
-          </button>
-          <button
-            className={activeView === "businesses" ? "admin-tab active" : "admin-tab"}
-            onClick={() => setActiveView("businesses")}
-          >
-            Businesses
+            Export CSV
           </button>
         </div>
 
-        <section className="mt-4 border border-[#e8e3da] bg-[#fbfaf7]">
+        <section className="mt-4 border border-[#e8e3da] bg-white p-4">
+          <div className="grid grid-cols-[minmax(260px,1fr)_220px] gap-3 max-[720px]:grid-cols-1">
+            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+              Search
+              <input
+                className="field-control rounded-none bg-white"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Name, email, city, platform..."
+                type="search"
+                value={query}
+              />
+            </label>
+            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+              Status
+              <select
+                className="field-control rounded-none bg-white"
+                onChange={(event) =>
+                  setStatusFilter(event.target.value as (typeof statusFilters)[number])
+                }
+                value={statusFilter}
+              >
+                {statusFilters.map((item) => (
+                  <option key={item} value={item}>
+                    {item === "all" ? "All statuses" : item}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+            {activeCount} result{activeCount === 1 ? "" : "s"}
+          </p>
+        </section>
+
+        <section className="mt-4">
           {activeView === "creators" ? (
-            <CreatorTable creators={data.creators} />
+            <CreatorWorkspace
+              creators={filteredCreators}
+              onSelectCreator={setSelectedCreatorId}
+              selectedCreator={selectedCreator}
+            />
           ) : (
-            <BusinessTable businesses={data.businesses} />
+            <BusinessTable businesses={filteredBusinesses} />
           )}
         </section>
       </section>
@@ -402,99 +480,320 @@ async function createSignedStorageUrl(bucket: string, path: string, accessToken:
   return `${SUPABASE_URL}/storage/v1/${signedUrl}`;
 }
 
-function CreatorTable({ creators }: { creators: CreatorApplication[] }) {
+function filterCreators(
+  creators: CreatorApplication[],
+  query: string,
+  statusFilter: (typeof statusFilters)[number],
+) {
+  const normalizedQuery = query.trim().toLowerCase();
+
+  return creators.filter((creator) => {
+    const status = creator.status ?? "new";
+    if (statusFilter !== "all" && status !== statusFilter) return false;
+    if (!normalizedQuery) return true;
+
+    return [
+      getCreatorName(creator),
+      creator.email,
+      creator.phone,
+      creator.location,
+      creator.nationality,
+      ...(creator.creator_types ?? []),
+      ...(creator.interests ?? []),
+      ...(creator.platforms ?? []),
+      ...Object.values(creator.social_handles ?? {}),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(normalizedQuery);
+  });
+}
+
+function filterBusinesses(
+  businesses: BusinessRequest[],
+  query: string,
+  statusFilter: (typeof statusFilters)[number],
+) {
+  const normalizedQuery = query.trim().toLowerCase();
+
+  return businesses.filter((business) => {
+    const status = business.status ?? "new";
+    if (statusFilter !== "all" && status !== statusFilter) return false;
+    if (!normalizedQuery) return true;
+
+    return [
+      business.company_name,
+      business.contact_name,
+      business.email,
+      business.phone,
+      business.budget,
+      business.notes,
+      ...(business.category ?? []),
+      ...(business.needs ?? []),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(normalizedQuery);
+  });
+}
+
+function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessRequest[]) {
+  const headers =
+    view === "creators"
+      ? [
+          "Name",
+          "Email",
+          "Phone",
+          "Location",
+          "Nationality",
+          "Types",
+          "Interests",
+          "Platforms",
+          "Followers",
+          "Status",
+          "Submitted",
+        ]
+      : ["Company", "Contact", "Email", "Phone", "Category", "Needs", "Budget", "Status", "Submitted"];
+  const body =
+    view === "creators"
+      ? (rows as CreatorApplication[]).map((creator) => [
+          getCreatorName(creator),
+          creator.email ?? "",
+          creator.phone ?? "",
+          creator.location ?? "",
+          creator.nationality ?? "",
+          formatListForCsv(creator.creator_types),
+          formatListForCsv(creator.interests),
+          formatListForCsv(creator.platforms),
+          creator.followers?.instagram ?? "",
+          creator.status ?? "new",
+          creator.created_at,
+        ])
+      : (rows as BusinessRequest[]).map((business) => [
+          business.company_name ?? "",
+          business.contact_name ?? "",
+          business.email ?? "",
+          business.phone ?? "",
+          formatListForCsv(business.category),
+          formatListForCsv(business.needs),
+          business.budget ?? "",
+          business.status ?? "new",
+          business.created_at,
+        ]);
+  const csv = [headers, ...body].map((row) => row.map(escapeCsvCell).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `n5club-${view}-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function CreatorWorkspace({
+  creators,
+  onSelectCreator,
+  selectedCreator,
+}: {
+  creators: CreatorApplication[];
+  onSelectCreator: (id: string) => void;
+  selectedCreator: CreatorApplication | null;
+}) {
   if (creators.length === 0) {
     return <EmptyState label="No creator applications yet." />;
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[1180px] border-collapse text-sm">
-        <thead className="text-left text-[#6f6f6f]">
-          <tr>
-            <th className="px-5 py-4 font-semibold">Creator</th>
-            <th className="px-5 py-4 font-semibold">Contact</th>
-            <th className="px-5 py-4 font-semibold">Socials</th>
-            <th className="px-5 py-4 font-semibold">Insights</th>
-            <th className="px-5 py-4 font-semibold">Preferences</th>
-            <th className="px-5 py-4 font-semibold">Files</th>
-            <th className="px-5 py-4 font-semibold">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {creators.map((creator) => (
-            <tr className="border-t border-[#e8e3da]" key={creator.id}>
-              <td className="px-5 py-5 align-top">
-                <div className="flex items-start gap-3">
-                  {creator.profile_photo_url ? (
-                    <a
-                      href={creator.profile_photo_url}
-                      rel="noreferrer"
-                      target="_blank"
-                      title="Open profile photo"
-                    >
-                      <img
-                        alt=""
-                        className="h-14 w-14 border border-[#e8e3da] object-cover"
-                        src={creator.profile_photo_url}
-                      />
-                    </a>
-                  ) : (
-                    <div className="grid h-14 w-14 place-items-center border border-[#e8e3da] bg-white text-xs font-bold text-[#6f6f6f]">
-                      NO
-                    </div>
-                  )}
-                  <div>
-                    <p className="font-semibold">
-                      {[creator.first_name, creator.last_name].filter(Boolean).join(" ") || "Unnamed"}
-                    </p>
-                    <p className="mt-1 text-[#6f6f6f]">{formatList(creator.creator_types)}</p>
-                    <p className="mt-2 text-xs text-[#8a8a8a]">{formatDate(creator.created_at)}</p>
+    <div className="grid grid-cols-[420px_minmax(0,1fr)] gap-4 max-[1080px]:grid-cols-1">
+      <div className="grid content-start gap-3">
+        {creators.map((creator) => {
+          const isSelected = selectedCreator?.id === creator.id;
+
+          return (
+            <button
+              className={[
+                "border bg-white p-4 text-left transition",
+                isSelected ? "border-[#121212]" : "border-[#e8e3da] hover:border-[#b9a66d]",
+              ].join(" ")}
+              key={creator.id}
+              onClick={() => onSelectCreator(creator.id)}
+              type="button"
+            >
+              <div className="flex items-start gap-3">
+                <CreatorAvatar creator={creator} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="truncate font-semibold">{getCreatorName(creator)}</p>
+                    <Status label={creator.status || "new"} />
                   </div>
+                  <p className="mt-1 truncate text-sm text-[#6f6f6f]">
+                    {formatList(creator.creator_types)}
+                  </p>
+                  <p className="mt-2 text-xs text-[#8a8a8a]">{formatDate(creator.created_at)}</p>
                 </div>
-              </td>
-              <td className="px-5 py-5 align-top">
-                <p>{creator.email || "-"}</p>
-                <p className="mt-1 text-[#6f6f6f]">{creator.phone || "-"}</p>
-                <p className="mt-1 text-[#6f6f6f]">{creator.location || "-"}</p>
-                <p className="mt-1 text-[#6f6f6f]">{creator.nationality || "-"}</p>
-              </td>
-              <td className="px-5 py-5 align-top">
-                <p>{formatList(creator.platforms)}</p>
-                <p className="mt-1 text-[#6f6f6f]">{formatHandles(creator.social_handles)}</p>
-              </td>
-              <td className="px-5 py-5 align-top">
-                <p>Followers: {creator.followers?.instagram || "-"}</p>
-                <p className="mt-1 text-[#6f6f6f]">
-                  Story: {formatInsightValue(creator.insights, "avg_story_views")}
-                </p>
-                <p className="mt-1 text-[#6f6f6f]">
-                  Reel: {formatInsightValue(creator.insights, "avg_reel_views")}
-                </p>
-                <p className="mt-1 text-[#6f6f6f]">
-                  Engagement: {formatInsightValue(creator.insights, "engagement_rate")}
-                </p>
-                <p className="mt-1 text-[#6f6f6f]">
-                  Audience: {formatInsightValue(creator.insights, "audience_gender")}
-                </p>
-              </td>
-              <td className="px-5 py-5 align-top">
-                <p>{formatList(creator.interests)}</p>
-                <p className="mt-2 text-[#6f6f6f]">{formatList(creator.collaboration_types)}</p>
-              </td>
-              <td className="px-5 py-5 align-top">
-                <FileLinks
-                  insightUrls={creator.insight_file_urls ?? []}
-                  rateCardUrl={creator.rate_card_url}
-                />
-              </td>
-              <td className="px-5 py-5 align-top">
-                <Status label={creator.status || "new"} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2 text-xs">
+                <MiniMetric label="Followers" value={creator.followers?.instagram || "-"} />
+                <MiniMetric label="Story" value={formatInsightValue(creator.insights, "avg_story_views")} />
+                <MiniMetric label="Eng." value={formatInsightValue(creator.insights, "engagement_rate")} />
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {selectedCreator && <CreatorDetail creator={selectedCreator} />}
+    </div>
+  );
+}
+
+function CreatorDetail({ creator }: { creator: CreatorApplication }) {
+  return (
+    <article className="border border-[#e8e3da] bg-white">
+      <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-6 border-b border-[#e8e3da] p-6 max-[760px]:grid-cols-1">
+        <div>
+          {creator.profile_photo_url ? (
+            <a href={creator.profile_photo_url} rel="noreferrer" target="_blank">
+              <img
+                alt=""
+                className="aspect-square w-full border border-[#e8e3da] object-cover"
+                src={creator.profile_photo_url}
+              />
+            </a>
+          ) : (
+            <div className="grid aspect-square w-full place-items-center border border-[#e8e3da] bg-[#fbfaf7] text-sm font-bold text-[#6f6f6f]">
+              NO PHOTO
+            </div>
+          )}
+          <div className="mt-4">
+            <Status label={creator.status || "new"} />
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
+            Creator profile
+          </p>
+          <h2 className="mt-3 text-4xl font-semibold tracking-[-0.04em] max-[620px]:text-3xl">
+            {getCreatorName(creator)}
+          </h2>
+          <p className="mt-3 text-sm text-[#6f6f6f]">Submitted {formatDate(creator.created_at)}</p>
+          <div className="mt-6 grid grid-cols-2 gap-3 text-sm max-[620px]:grid-cols-1">
+            <DetailField label="Email" value={creator.email || "-"} />
+            <DetailField label="Phone" value={creator.phone || "-"} />
+            <DetailField label="Location" value={creator.location || "-"} />
+            <DetailField label="Nationality" value={creator.nationality || "-"} />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-0 border-b border-[#e8e3da] max-[980px]:grid-cols-1">
+        <DetailSection title="Socials">
+          <p>{formatList(creator.platforms)}</p>
+          <p className="mt-2 text-[#6f6f6f]">{formatHandles(creator.social_handles)}</p>
+        </DetailSection>
+        <DetailSection title="Insights">
+          <InsightRows creator={creator} />
+        </DetailSection>
+        <DetailSection title="Files">
+          <FileLinks
+            insightUrls={creator.insight_file_urls ?? []}
+            rateCardUrl={creator.rate_card_url}
+          />
+        </DetailSection>
+      </div>
+
+      <div className="grid grid-cols-2 gap-0 max-[980px]:grid-cols-1">
+        <DetailSection title="Interests">
+          <TagList values={creator.interests} />
+        </DetailSection>
+        <DetailSection title="Collaboration preferences">
+          <TagList values={creator.collaboration_types} />
+        </DetailSection>
+      </div>
+    </article>
+  );
+}
+
+function CreatorAvatar({ creator }: { creator: CreatorApplication }) {
+  if (creator.profile_photo_url) {
+    return (
+      <img
+        alt=""
+        className="h-16 w-16 shrink-0 border border-[#e8e3da] object-cover"
+        src={creator.profile_photo_url}
+      />
+    );
+  }
+
+  return (
+    <div className="grid h-16 w-16 shrink-0 place-items-center border border-[#e8e3da] bg-[#fbfaf7] text-xs font-bold text-[#6f6f6f]">
+      NO
+    </div>
+  );
+}
+
+function MiniMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="border border-[#eee9df] bg-[#fbfaf7] p-2">
+      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#8a8171]">{label}</p>
+      <p className="mt-1 truncate font-semibold">{value}</p>
+    </div>
+  );
+}
+
+function DetailField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="border border-[#eee9df] bg-[#fbfaf7] p-4">
+      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a8171]">{label}</p>
+      <p className="mt-2 break-words font-semibold">{value}</p>
+    </div>
+  );
+}
+
+function DetailSection({ children, title }: { children: ReactNode; title: string }) {
+  return (
+    <section className="border-r border-[#e8e3da] p-6 last:border-r-0 max-[980px]:border-r-0 max-[980px]:border-b">
+      <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-[#8a8171]">{title}</h3>
+      <div className="mt-4 text-sm leading-6">{children}</div>
+    </section>
+  );
+}
+
+function InsightRows({ creator }: { creator: CreatorApplication }) {
+  const rows = [
+    ["Followers", creator.followers?.instagram || "-"],
+    ["Avg. story views", formatInsightValue(creator.insights, "avg_story_views")],
+    ["Avg. reel views", formatInsightValue(creator.insights, "avg_reel_views")],
+    ["Engagement", formatInsightValue(creator.insights, "engagement_rate")],
+    ["Audience", formatInsightValue(creator.insights, "audience_gender")],
+  ];
+
+  return (
+    <div className="grid gap-2">
+      {rows.map(([label, value]) => (
+        <div className="flex justify-between gap-4 border-b border-[#eee9df] pb-2 last:border-b-0" key={label}>
+          <span className="text-[#6f6f6f]">{label}</span>
+          <strong className="text-right">{value}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TagList({ values }: { values: string[] | null }) {
+  if (!values?.length) return <>-</>;
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {values.map((value) => (
+        <span className="rounded-full border border-[#d8d2c7] px-3 py-1 text-xs font-semibold" key={value}>
+          {value}
+        </span>
+      ))}
     </div>
   );
 }
@@ -549,14 +848,35 @@ function EmptyState({ label }: { label: string }) {
 
 function Status({ label }: { label: string }) {
   return (
-    <span className="inline-flex rounded-full border border-[#d8d2c7] bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#4b4335]">
+    <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.08em] ${getStatusClass(label)}`}>
       {label}
     </span>
   );
 }
 
+function getStatusClass(label: string) {
+  const normalized = label.toLowerCase();
+  if (normalized === "shortlisted") return "border-[#121212] bg-[#121212] text-white";
+  if (normalized === "contacted") return "border-[#b9a66d] bg-[#f7f0dc] text-[#5d4a17]";
+  if (normalized === "reviewed") return "border-[#d8d2c7] bg-[#fbfaf7] text-[#4b4335]";
+  return "border-[#d8d2c7] bg-white text-[#4b4335]";
+}
+
 function formatList(value: string[] | null) {
   return value?.length ? value.join(", ") : "-";
+}
+
+function formatListForCsv(value: string[] | null) {
+  return value?.length ? value.join(" / ") : "";
+}
+
+function escapeCsvCell(value: string) {
+  const escaped = value.replaceAll('"', '""');
+  return /[",\n]/.test(escaped) ? `"${escaped}"` : escaped;
+}
+
+function getCreatorName(creator: CreatorApplication) {
+  return [creator.first_name, creator.last_name].filter(Boolean).join(" ") || "Unnamed";
 }
 
 function formatDate(value: string) {
