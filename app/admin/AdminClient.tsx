@@ -27,11 +27,13 @@ type CreatorApplication = {
   social_handles: Record<string, string> | null;
   followers: Record<string, string> | null;
   insights: Record<string, string> | null;
-  rates: Record<string, string> | null;
   collaboration_types: string[] | null;
-  availability: string | null;
   profile_photo_path?: string | null;
   profile_photo_url?: string;
+  insight_file_paths?: string[] | null;
+  insight_file_urls?: string[];
+  rate_card_path?: string | null;
+  rate_card_url?: string;
   status: string | null;
 };
 
@@ -332,12 +334,22 @@ async function loadDashboardData(accessToken: string): Promise<DashboardData> {
     fetchSupabase<BusinessRequest>("business_requests", accessToken),
   ]);
   const creatorsWithPhotos = await Promise.all(
-    creators.map(async (creator) => ({
-      ...creator,
-      profile_photo_url: creator.profile_photo_path
-        ? await createSignedStorageUrl("creator-uploads", creator.profile_photo_path, accessToken)
-        : undefined,
-    })),
+    creators.map(async (creator) => {
+      const insightPaths = creator.insight_file_paths ?? [];
+
+      return {
+        ...creator,
+        profile_photo_url: creator.profile_photo_path
+          ? await createSignedStorageUrl("creator-uploads", creator.profile_photo_path, accessToken)
+          : undefined,
+        insight_file_urls: await Promise.all(
+          insightPaths.map((path) => createSignedStorageUrl("creator-uploads", path, accessToken)),
+        ).then((urls) => urls.filter(Boolean) as string[]),
+        rate_card_url: creator.rate_card_path
+          ? await createSignedStorageUrl("creator-uploads", creator.rate_card_path, accessToken)
+          : undefined,
+      };
+    }),
   );
 
   return { creators: creatorsWithPhotos, businesses };
@@ -396,14 +408,15 @@ function CreatorTable({ creators }: { creators: CreatorApplication[] }) {
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[980px] border-collapse text-sm">
+      <table className="w-full min-w-[1180px] border-collapse text-sm">
         <thead className="text-left text-[#6f6f6f]">
           <tr>
             <th className="px-5 py-4 font-semibold">Creator</th>
             <th className="px-5 py-4 font-semibold">Contact</th>
-            <th className="px-5 py-4 font-semibold">Platforms</th>
-            <th className="px-5 py-4 font-semibold">Followers</th>
-            <th className="px-5 py-4 font-semibold">Rates</th>
+            <th className="px-5 py-4 font-semibold">Socials</th>
+            <th className="px-5 py-4 font-semibold">Insights</th>
+            <th className="px-5 py-4 font-semibold">Preferences</th>
+            <th className="px-5 py-4 font-semibold">Files</th>
             <th className="px-5 py-4 font-semibold">Status</th>
           </tr>
         </thead>
@@ -449,8 +462,31 @@ function CreatorTable({ creators }: { creators: CreatorApplication[] }) {
                 <p>{formatList(creator.platforms)}</p>
                 <p className="mt-1 text-[#6f6f6f]">{formatHandles(creator.social_handles)}</p>
               </td>
-              <td className="px-5 py-5 align-top">{creator.followers?.instagram || "-"}</td>
-              <td className="px-5 py-5 align-top">{formatRates(creator.rates)}</td>
+              <td className="px-5 py-5 align-top">
+                <p>Followers: {creator.followers?.instagram || "-"}</p>
+                <p className="mt-1 text-[#6f6f6f]">
+                  Story: {creator.insights?.avg_story_views || "-"}
+                </p>
+                <p className="mt-1 text-[#6f6f6f]">
+                  Reel: {creator.insights?.avg_reel_views || "-"}
+                </p>
+                <p className="mt-1 text-[#6f6f6f]">
+                  Engagement: {creator.insights?.engagement_rate || "-"}
+                </p>
+                <p className="mt-1 text-[#6f6f6f]">
+                  Audience: {creator.insights?.audience_gender || "-"}
+                </p>
+              </td>
+              <td className="px-5 py-5 align-top">
+                <p>{formatList(creator.interests)}</p>
+                <p className="mt-2 text-[#6f6f6f]">{formatList(creator.collaboration_types)}</p>
+              </td>
+              <td className="px-5 py-5 align-top">
+                <FileLinks
+                  insightUrls={creator.insight_file_urls ?? []}
+                  rateCardUrl={creator.rate_card_url}
+                />
+              </td>
               <td className="px-5 py-5 align-top">
                 <Status label={creator.status || "new"} />
               </td>
@@ -535,8 +571,27 @@ function formatHandles(handles: Record<string, string> | null) {
   return values.length ? values.join(", ") : "-";
 }
 
-function formatRates(rates: Record<string, string> | null) {
-  if (!rates) return "-";
-  const values = Object.values(rates).filter(Boolean);
-  return values.length ? values.join(" / ") : "-";
+function FileLinks({
+  insightUrls,
+  rateCardUrl,
+}: {
+  insightUrls: string[];
+  rateCardUrl?: string;
+}) {
+  if (!rateCardUrl && insightUrls.length === 0) return <>-</>;
+
+  return (
+    <div className="grid gap-1">
+      {rateCardUrl && (
+        <a className="font-semibold underline" href={rateCardUrl} rel="noreferrer" target="_blank">
+          Rate card
+        </a>
+      )}
+      {insightUrls.map((url, index) => (
+        <a className="text-[#6f6f6f] underline" href={url} key={url} rel="noreferrer" target="_blank">
+          Insight {index + 1}
+        </a>
+      ))}
+    </div>
+  );
 }

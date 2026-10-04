@@ -30,7 +30,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 button,
@@ -97,14 +97,24 @@ button {
   color: var(--ink);
   font-size: clamp(58px, 7vw, 104px);
   font-weight: 800;
-  letter-spacing: -0.052em;
+  letter-spacing: 0;
   line-height: 0.9;
 }
 
 .desktop-hero-logo {
   display: block;
-  width: min(100%, 560px);
+  width: min(100%, 330px);
   height: auto;
+}
+
+.desktop-home-headline {
+  max-width: 560px;
+  margin: 30px 0 0;
+  color: var(--ink);
+  font-size: 56px;
+  font-weight: 850;
+  letter-spacing: 0;
+  line-height: 0.96;
 }
 
 .desktop-brand-copy {
@@ -213,7 +223,7 @@ button {
   align-items: center;
   color: var(--ink);
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 
 .n5-logo-image {
@@ -226,6 +236,43 @@ button {
   color: var(--muted);
   font-size: 13px;
   letter-spacing: 0.02em;
+}
+
+.contact-menu {
+  position: relative;
+}
+
+.contact-trigger {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.contact-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 10px);
+  right: 0;
+  display: grid;
+  min-width: 235px;
+  gap: 8px;
+  border: 1px solid #d8cfbd;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 18px 42px rgba(18, 18, 18, 0.14);
+  padding: 12px;
+}
+
+.contact-popover a {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .screen-content {
@@ -278,7 +325,7 @@ button {
   color: var(--ink);
   font-size: clamp(44px, 8vw, 68px);
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: 0;
   line-height: 0.94;
 }
 
@@ -294,14 +341,17 @@ button {
 .entry-actions {
   display: grid;
   gap: 14px;
-  margin-top: clamp(0px, 12vh, 96px);
+  margin-top: 54px;
   max-width: 520px;
 }
 
 .choice-card {
   display: grid;
   min-height: 86px;
+  border: 1px solid var(--line);
   border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
   padding: 20px 28px;
   text-align: left;
   transition:
@@ -316,29 +366,13 @@ button {
 
 .choice-card strong {
   font-size: 18px;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 
 .choice-card span {
   margin-top: 3px;
   color: var(--muted);
   font-size: 14px;
-}
-
-.choice-card.light {
-  border: 1px solid var(--line);
-  background: #ffffff;
-  color: var(--ink);
-}
-
-.choice-card.dark {
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: #fff;
-}
-
-.choice-card.dark span {
-  color: #bcb8b0;
 }
 
 .flow-screen {
@@ -444,6 +478,31 @@ button {
   box-shadow: 0 0 0 3px rgba(198, 178, 127, 0.18);
 }
 
+.phone-control {
+  display: grid;
+  grid-template-columns: minmax(132px, 0.45fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.phone-control select,
+.phone-control input {
+  min-height: 48px;
+  width: 100%;
+  border: 1px solid #e2ded6;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 15px;
+  outline: none;
+  padding: 0 14px;
+}
+
+.phone-control select:focus,
+.phone-control input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(198, 178, 127, 0.18);
+}
+
 .nationality-select-shell {
   position: relative;
 }
@@ -494,9 +553,20 @@ button {
   padding: 8px;
 }
 
+.nationality-search {
+  min-height: 42px;
+  width: 100%;
+  border: 1px solid #e2ded6;
+  border-radius: 14px;
+  background: #fbfaf7;
+  color: var(--ink);
+  padding: 0 12px;
+  outline: none;
+}
+
 .nationality-option {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   min-height: 42px;
   width: 100%;
@@ -507,6 +577,32 @@ button {
   gap: 11px;
   padding: 0 12px;
   text-align: left;
+}
+
+.nationality-option em {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.nationality-empty {
+  margin: 8px 12px 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.flag-image,
+.flag-placeholder {
+  display: inline-block;
+  width: 27px;
+  height: 18px;
+  border: 1px solid rgba(18, 18, 18, 0.12);
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 50% 50%, #f7f5f0 0 34%, transparent 35%),
+    linear-gradient(135deg, #c6b27f, #f3f2ef);
+  object-fit: cover;
 }
 
 .nationality-option:hover,
@@ -732,6 +828,7 @@ button {
   display: inline-grid;
   min-height: 92px;
   min-width: 168px;
+  max-width: 240px;
   place-items: center;
   border-radius: 22px;
   padding: 16px;
@@ -755,6 +852,14 @@ button {
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.photo-preview {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 10px;
+  border-radius: 18px;
+  object-fit: cover;
 }
 
 .stat-grid,
@@ -786,7 +891,7 @@ button {
   display: block;
   margin-top: 7px;
   font-size: 22px;
-  letter-spacing: -0.04em;
+  letter-spacing: 0;
 }
 
 .audience-label {
@@ -812,6 +917,10 @@ button {
   background: #fff;
   color: var(--ink);
   font-weight: 800;
+}
+
+.upload-pill input {
+  display: none;
 }
 
 .upload-pill span {
@@ -846,6 +955,11 @@ button {
   margin-top: 44px;
 }
 
+.rate-upload-card {
+  min-height: 150px;
+  border-radius: 28px;
+}
+
 .business-needs {
   display: grid;
   gap: 14px;
@@ -877,6 +991,48 @@ button {
   font-weight: 800;
   letter-spacing: 0.01em;
   margin-top: auto;
+}
+
+.flow-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), var(--paper) 35%);
+}
+
+.back-action {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.arrow-action {
+  min-height: 48px;
+  min-width: 72px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  padding: 0 22px;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.arrow-action:disabled,
+.back-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .bottom-action:disabled {
@@ -1013,7 +1169,7 @@ a:focus-visible {
   }
 
   .desktop-flow-list {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     max-width: none;
     border-top: 0;
     gap: 8px;

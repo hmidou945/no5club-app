@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Path = "entry" | "creator" | "business" | "done";
 type SubmitState = "idle" | "submitting" | "error";
@@ -9,6 +9,7 @@ type CreatorForm = {
   firstName: string;
   lastName: string;
   email: string;
+  phoneCountryCode: string;
   phone: string;
   location: string;
   nationality: string;
@@ -18,8 +19,6 @@ type CreatorForm = {
   avgReelViews: string;
   engagementRate: string;
   audienceGender: string;
-  rates: Record<string, string>;
-  availability: string;
 };
 
 type BusinessForm = {
@@ -33,15 +32,15 @@ type BusinessForm = {
 
 const creatorSteps = [
   {
-    eyebrow: "1 / 7",
-    title: "What best describes you?",
+    eyebrow: "1 / 8",
+    title: "What describes you best?",
     helper: "Select all that apply.",
     kind: "chips",
     options: ["Influencer", "Model", "UGC Creator", "Content Creator", "Blogger", "Other"],
-    selected: ["Influencer"],
+    selected: [],
   },
   {
-    eyebrow: "2 / 7",
+    eyebrow: "2 / 8",
     title: "What are you interested in?",
     helper: "Select all that apply.",
     kind: "chips",
@@ -60,67 +59,133 @@ const creatorSteps = [
       "Fashion",
       "Lifestyle",
       "Hospitality",
+      "Other",
     ],
-    selected: ["Beauty", "Wellness", "Pilates"],
+    selected: [],
   },
   {
-    eyebrow: "3 / 7",
+    eyebrow: "3 / 8",
+    title: "Where are you based?",
+    helper: "Select one location.",
+    kind: "location",
+    options: ["Dubai", "Abu Dhabi", "Other UAE", "Europe", "Other"],
+    selected: [],
+  },
+  {
+    eyebrow: "4 / 8",
     title: "Which platforms are you active on?",
     helper: "Select all that apply.",
     kind: "platforms",
-    options: ["Instagram", "TikTok", "YouTube", "Snapchat"],
-    selected: ["Instagram", "TikTok"],
+    options: ["Instagram", "TikTok", "YouTube", "Snapchat", "Other"],
+    selected: [],
   },
   {
-    eyebrow: "4 / 7",
-    title: "Tell us about yourself",
+    eyebrow: "5 / 8",
+    title: "Tell us about you",
     helper: "",
     kind: "identity",
   },
   {
-    eyebrow: "5 / 7",
+    eyebrow: "6 / 8",
     title: "Your social media insights",
     helper: "Keep your profile up to date.",
     kind: "insights",
   },
   {
-    eyebrow: "6 / 7",
+    eyebrow: "7 / 8",
     title: "Your rates",
-    helper: "Add your standard rates or upload your rate card.",
+    helper: "Upload your current rate card.",
     kind: "rates",
   },
   {
-    eyebrow: "7 / 7",
-    title: "What type of collaborations?",
-    helper: "Select all that apply.",
+    eyebrow: "8 / 8",
+    title: "Which collaborations are you open to?",
+    helper: "Select all that apply. You'll only be contacted for the collaborations you select.",
     kind: "collaborations",
-    options: ["Paid", "Gifted", "UGC", "Model", "Events", "Shooting", "Long-Term"],
-    selected: ["Paid", "UGC"],
+    options: [
+      "Paid",
+      "Gifted",
+      "UGC",
+      "Modeling",
+      "Events",
+      "Photoshoots",
+      "Content Creation",
+      "Long-term collaborations",
+    ],
+    selected: [],
   },
 ] as const;
 
 const businessCategories = ["Clinic", "Wellness", "Pilates", "Fitness", "Beauty", "Hospitality", "Other"];
 const businessNeeds = ["Influencers", "Models", "UGC Creators", "Content Creators"];
-const nationalities = [
-  { code: "ae", label: "Emirati" },
-  { code: "fr", label: "French" },
-  { code: "ma", label: "Moroccan" },
-  { code: "dz", label: "Algerian" },
-  { code: "tn", label: "Tunisian" },
-  { code: "lb", label: "Lebanese" },
-  { code: "eg", label: "Egyptian" },
-  { code: "sa", label: "Saudi" },
-  { code: "gb", label: "British" },
-  { code: "us", label: "American" },
-  { code: "ca", label: "Canadian" },
-  { code: "it", label: "Italian" },
-  { code: "es", label: "Spanish" },
-  { code: "de", label: "German" },
-  { code: "in", label: "Indian" },
-  { code: "pk", label: "Pakistani" },
-  { code: "ph", label: "Filipino" },
-  { code: "other", label: "Other" },
-];
+const countryOptions = [
+  ["af", "Afghanistan", "+93"], ["al", "Albania", "+355"], ["dz", "Algeria", "+213"],
+  ["ad", "Andorra", "+376"], ["ao", "Angola", "+244"], ["ag", "Antigua and Barbuda", "+1"],
+  ["ar", "Argentina", "+54"], ["am", "Armenia", "+374"], ["au", "Australia", "+61"],
+  ["at", "Austria", "+43"], ["az", "Azerbaijan", "+994"], ["bs", "Bahamas", "+1"],
+  ["bh", "Bahrain", "+973"], ["bd", "Bangladesh", "+880"], ["bb", "Barbados", "+1"],
+  ["by", "Belarus", "+375"], ["be", "Belgium", "+32"], ["bz", "Belize", "+501"],
+  ["bj", "Benin", "+229"], ["bt", "Bhutan", "+975"], ["bo", "Bolivia", "+591"],
+  ["ba", "Bosnia and Herzegovina", "+387"], ["bw", "Botswana", "+267"], ["br", "Brazil", "+55"],
+  ["bn", "Brunei", "+673"], ["bg", "Bulgaria", "+359"], ["bf", "Burkina Faso", "+226"],
+  ["bi", "Burundi", "+257"], ["kh", "Cambodia", "+855"], ["cm", "Cameroon", "+237"],
+  ["ca", "Canada", "+1"], ["cv", "Cape Verde", "+238"], ["cf", "Central African Republic", "+236"],
+  ["td", "Chad", "+235"], ["cl", "Chile", "+56"], ["cn", "China", "+86"],
+  ["co", "Colombia", "+57"], ["km", "Comoros", "+269"], ["cg", "Congo", "+242"],
+  ["cd", "Congo, Democratic Republic", "+243"], ["cr", "Costa Rica", "+506"], ["ci", "Cote d'Ivoire", "+225"],
+  ["hr", "Croatia", "+385"], ["cu", "Cuba", "+53"], ["cy", "Cyprus", "+357"],
+  ["cz", "Czech Republic", "+420"], ["dk", "Denmark", "+45"], ["dj", "Djibouti", "+253"],
+  ["dm", "Dominica", "+1"], ["do", "Dominican Republic", "+1"], ["ec", "Ecuador", "+593"],
+  ["eg", "Egypt", "+20"], ["sv", "El Salvador", "+503"], ["gq", "Equatorial Guinea", "+240"],
+  ["er", "Eritrea", "+291"], ["ee", "Estonia", "+372"], ["sz", "Eswatini", "+268"],
+  ["et", "Ethiopia", "+251"], ["fj", "Fiji", "+679"], ["fi", "Finland", "+358"],
+  ["fr", "France", "+33"], ["ga", "Gabon", "+241"], ["gm", "Gambia", "+220"],
+  ["ge", "Georgia", "+995"], ["de", "Germany", "+49"], ["gh", "Ghana", "+233"],
+  ["gr", "Greece", "+30"], ["gd", "Grenada", "+1"], ["gt", "Guatemala", "+502"],
+  ["gn", "Guinea", "+224"], ["gw", "Guinea-Bissau", "+245"], ["gy", "Guyana", "+592"],
+  ["ht", "Haiti", "+509"], ["hn", "Honduras", "+504"], ["hu", "Hungary", "+36"],
+  ["is", "Iceland", "+354"], ["in", "India", "+91"], ["id", "Indonesia", "+62"],
+  ["ir", "Iran", "+98"], ["iq", "Iraq", "+964"], ["ie", "Ireland", "+353"],
+  ["il", "Israel", "+972"], ["it", "Italy", "+39"], ["jm", "Jamaica", "+1"],
+  ["jp", "Japan", "+81"], ["jo", "Jordan", "+962"], ["kz", "Kazakhstan", "+7"],
+  ["ke", "Kenya", "+254"], ["ki", "Kiribati", "+686"], ["kw", "Kuwait", "+965"],
+  ["kg", "Kyrgyzstan", "+996"], ["la", "Laos", "+856"], ["lv", "Latvia", "+371"],
+  ["lb", "Lebanon", "+961"], ["ls", "Lesotho", "+266"], ["lr", "Liberia", "+231"],
+  ["ly", "Libya", "+218"], ["li", "Liechtenstein", "+423"], ["lt", "Lithuania", "+370"],
+  ["lu", "Luxembourg", "+352"], ["mg", "Madagascar", "+261"], ["mw", "Malawi", "+265"],
+  ["my", "Malaysia", "+60"], ["mv", "Maldives", "+960"], ["ml", "Mali", "+223"],
+  ["mt", "Malta", "+356"], ["mh", "Marshall Islands", "+692"], ["mr", "Mauritania", "+222"],
+  ["mu", "Mauritius", "+230"], ["mx", "Mexico", "+52"], ["fm", "Micronesia", "+691"],
+  ["md", "Moldova", "+373"], ["mc", "Monaco", "+377"], ["mn", "Mongolia", "+976"],
+  ["me", "Montenegro", "+382"], ["ma", "Morocco", "+212"], ["mz", "Mozambique", "+258"],
+  ["mm", "Myanmar", "+95"], ["na", "Namibia", "+264"], ["nr", "Nauru", "+674"],
+  ["np", "Nepal", "+977"], ["nl", "Netherlands", "+31"], ["nz", "New Zealand", "+64"],
+  ["ni", "Nicaragua", "+505"], ["ne", "Niger", "+227"], ["ng", "Nigeria", "+234"],
+  ["kp", "North Korea", "+850"], ["mk", "North Macedonia", "+389"], ["no", "Norway", "+47"],
+  ["om", "Oman", "+968"], ["pk", "Pakistan", "+92"], ["pw", "Palau", "+680"],
+  ["ps", "Palestine", "+970"], ["pa", "Panama", "+507"], ["pg", "Papua New Guinea", "+675"],
+  ["py", "Paraguay", "+595"], ["pe", "Peru", "+51"], ["ph", "Philippines", "+63"],
+  ["pl", "Poland", "+48"], ["pt", "Portugal", "+351"], ["qa", "Qatar", "+974"],
+  ["ro", "Romania", "+40"], ["ru", "Russia", "+7"], ["rw", "Rwanda", "+250"],
+  ["kn", "Saint Kitts and Nevis", "+1"], ["lc", "Saint Lucia", "+1"], ["vc", "Saint Vincent and the Grenadines", "+1"],
+  ["ws", "Samoa", "+685"], ["sm", "San Marino", "+378"], ["st", "Sao Tome and Principe", "+239"],
+  ["sa", "Saudi Arabia", "+966"], ["sn", "Senegal", "+221"], ["rs", "Serbia", "+381"],
+  ["sc", "Seychelles", "+248"], ["sl", "Sierra Leone", "+232"], ["sg", "Singapore", "+65"],
+  ["sk", "Slovakia", "+421"], ["si", "Slovenia", "+386"], ["sb", "Solomon Islands", "+677"],
+  ["so", "Somalia", "+252"], ["za", "South Africa", "+27"], ["kr", "South Korea", "+82"],
+  ["ss", "South Sudan", "+211"], ["es", "Spain", "+34"], ["lk", "Sri Lanka", "+94"],
+  ["sd", "Sudan", "+249"], ["sr", "Suriname", "+597"], ["se", "Sweden", "+46"],
+  ["ch", "Switzerland", "+41"], ["sy", "Syria", "+963"], ["tw", "Taiwan", "+886"],
+  ["tj", "Tajikistan", "+992"], ["tz", "Tanzania", "+255"], ["th", "Thailand", "+66"],
+  ["tl", "Timor-Leste", "+670"], ["tg", "Togo", "+228"], ["to", "Tonga", "+676"],
+  ["tt", "Trinidad and Tobago", "+1"], ["tn", "Tunisia", "+216"], ["tr", "Turkey", "+90"],
+  ["tm", "Turkmenistan", "+993"], ["tv", "Tuvalu", "+688"], ["ug", "Uganda", "+256"],
+  ["ua", "Ukraine", "+380"], ["ae", "United Arab Emirates", "+971"], ["gb", "United Kingdom", "+44"],
+  ["us", "United States", "+1"], ["uy", "Uruguay", "+598"], ["uz", "Uzbekistan", "+998"],
+  ["vu", "Vanuatu", "+678"], ["va", "Vatican City", "+379"], ["ve", "Venezuela", "+58"],
+  ["vn", "Vietnam", "+84"], ["ye", "Yemen", "+967"], ["zm", "Zambia", "+260"],
+  ["zw", "Zimbabwe", "+263"],
+].map(([code, name, dial]) => ({ code, name, dial }));
 const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud";
 
@@ -129,43 +194,37 @@ export function N5ClubPlatform() {
   const [creatorStep, setCreatorStep] = useState(0);
   const [creatorSelections, setCreatorSelections] = useState<Record<number, string[]>>(() =>
     Object.fromEntries(
-      creatorSteps.map((step, index) => [
-        index,
-        "selected" in step ? [...step.selected] : [],
-      ]),
+      creatorSteps.map((step, index) => [index, "selected" in step ? [...step.selected] : []]),
     ),
   );
-  const [businessCategoriesSelected, setBusinessCategoriesSelected] = useState(["Clinic"]);
-  const [businessNeedsSelected, setBusinessNeedsSelected] = useState(["Influencers"]);
+  const [businessCategoriesSelected, setBusinessCategoriesSelected] = useState<string[]>([]);
+  const [businessNeedsSelected, setBusinessNeedsSelected] = useState<string[]>([]);
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
+  const [stepError, setStepError] = useState("");
   const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
+  const [insightFiles, setInsightFiles] = useState<File[]>([]);
+  const [rateCardFile, setRateCardFile] = useState<File | null>(null);
+  const [profilePhotoPreviewUrl, setProfilePhotoPreviewUrl] = useState("");
   const [creatorForm, setCreatorForm] = useState<CreatorForm>({
     firstName: "",
     lastName: "",
     email: "",
+    phoneCountryCode: "+971",
     phone: "",
-    location: "Dubai, UAE",
+    location: "",
     nationality: "",
     socialHandles: {
       Instagram: "",
       TikTok: "",
       YouTube: "",
       Snapchat: "",
+      Other: "",
     },
     followers: "",
     avgStoryViews: "",
     avgReelViews: "",
     engagementRate: "",
     audienceGender: "",
-    rates: {
-      instagramStory: "",
-      instagramReel: "",
-      ugcOneVideo: "",
-      ugcThreeVideos: "",
-      modelHourly: "",
-      modelHalfDay: "",
-    },
-    availability: "Available",
   });
   const [businessForm, setBusinessForm] = useState<BusinessForm>({
     companyName: "",
@@ -179,14 +238,33 @@ export function N5ClubPlatform() {
   const currentStep = creatorSteps[creatorStep];
   const isCreator = path === "creator";
 
+  useEffect(() => {
+    if (!profilePhotoFile) {
+      setProfilePhotoPreviewUrl("");
+      return;
+    }
+
+    const nextUrl = URL.createObjectURL(profilePhotoFile);
+    setProfilePhotoPreviewUrl(nextUrl);
+
+    return () => URL.revokeObjectURL(nextUrl);
+  }, [profilePhotoFile]);
+
   const headerLabel = useMemo(() => {
     if (path === "business") return "BUSINESS";
     if (path === "done") return "DONE";
     if (isCreator) return currentStep.eyebrow;
-    return "START";
+    return "";
   }, [currentStep.eyebrow, isCreator, path]);
 
   async function advanceCreator() {
+    const error = getCreatorStepError();
+    if (error) {
+      setStepError(error);
+      return;
+    }
+    setStepError("");
+
     if (creatorStep >= creatorSteps.length - 1) {
       await submitCreatorApplication();
       return;
@@ -206,10 +284,12 @@ export function N5ClubPlatform() {
   }
 
   function toggleCreatorOption(option: string) {
+    setStepError("");
     setCreatorSelections((current) => toggleSelection(current, creatorStep, option));
   }
 
   function updateCreatorField<K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) {
+    setStepError("");
     setCreatorForm((current) => ({ ...current, [field]: value }));
   }
 
@@ -221,20 +301,34 @@ export function N5ClubPlatform() {
     setSubmitState("submitting");
     try {
       const profilePhotoPath = profilePhotoFile
-        ? await uploadSupabaseFile("creator-uploads", createUploadPath(profilePhotoFile), profilePhotoFile)
+        ? await uploadSupabaseFile("creator-uploads", createUploadPath("profile-photos", profilePhotoFile), profilePhotoFile)
         : null;
+      const insightFilePaths = await Promise.all(
+        insightFiles.map((file) =>
+          uploadSupabaseFile("creator-uploads", createUploadPath("insight-files", file), file),
+        ),
+      );
+      const rateCardPath = rateCardFile
+        ? await uploadSupabaseFile("creator-uploads", createUploadPath("rate-cards", rateCardFile), rateCardFile)
+        : null;
+      const selectedPlatforms = creatorSelections[3] ?? [];
+      const selectedHandles = Object.fromEntries(
+        Object.entries(creatorForm.socialHandles).filter(([platform]) =>
+          selectedPlatforms.includes(platform),
+        ),
+      );
 
       const payload: Record<string, unknown> = {
         first_name: creatorForm.firstName,
         last_name: creatorForm.lastName,
         email: creatorForm.email,
-        phone: creatorForm.phone,
+        phone: `${creatorForm.phoneCountryCode} ${creatorForm.phone}`.trim(),
         location: creatorForm.location,
         nationality: creatorForm.nationality,
         creator_types: creatorSelections[0] ?? [],
         interests: creatorSelections[1] ?? [],
-        platforms: creatorSelections[2] ?? [],
-        social_handles: creatorForm.socialHandles,
+        platforms: selectedPlatforms,
+        social_handles: selectedHandles,
         followers: {
           instagram: creatorForm.followers,
         },
@@ -244,13 +338,17 @@ export function N5ClubPlatform() {
           engagement_rate: creatorForm.engagementRate,
           audience_gender: creatorForm.audienceGender,
         },
-        rates: creatorForm.rates,
-        collaboration_types: creatorSelections[6] ?? [],
-        availability: creatorForm.availability,
+        collaboration_types: creatorSelections[7] ?? [],
       };
 
       if (profilePhotoPath) {
         payload.profile_photo_path = profilePhotoPath;
+      }
+      if (insightFilePaths.length) {
+        payload.insight_file_paths = insightFilePaths;
+      }
+      if (rateCardPath) {
+        payload.rate_card_path = rateCardPath;
       }
 
       await insertSupabaseRow("creator_applications", payload);
@@ -260,6 +358,48 @@ export function N5ClubPlatform() {
       console.error(error);
       setSubmitState("error");
     }
+  }
+
+  function getCreatorStepError() {
+    const selected = creatorSelections[creatorStep] ?? [];
+    const step = creatorSteps[creatorStep];
+
+    if (step.kind === "chips" && selected.length === 0) {
+      return "Please select at least one option.";
+    }
+    if (step.kind === "location" && !creatorForm.location) {
+      return "Please select where you are based.";
+    }
+    if (step.kind === "platforms") {
+      if (selected.length === 0) return "Please select at least one platform.";
+      const missingPlatform = selected.find((platform) => !creatorForm.socialHandles[platform]?.trim());
+      if (missingPlatform) return `Please enter your ${missingPlatform} username.`;
+    }
+    if (step.kind === "identity") {
+      if (!creatorForm.firstName.trim()) return "Please enter your first name.";
+      if (!creatorForm.lastName.trim()) return "Please enter your last name.";
+      if (!creatorForm.email.trim() || !creatorForm.email.includes("@")) {
+        return "Please enter a valid email address.";
+      }
+      if (!creatorForm.phone.trim()) return "Please enter your phone number.";
+      if (!creatorForm.nationality.trim()) return "Please select your nationality.";
+      if (!profilePhotoFile) return "Please upload a profile photo.";
+    }
+    if (step.kind === "insights") {
+      if (!creatorForm.followers.trim()) return "Please enter your follower count.";
+      if (!creatorForm.avgStoryViews.trim()) return "Please enter your average story views.";
+      if (!creatorForm.avgReelViews.trim()) return "Please enter your average reel views.";
+      if (!creatorForm.engagementRate.trim()) return "Please enter your engagement rate.";
+      if (!creatorForm.audienceGender.trim()) return "Please enter your audience gender split.";
+    }
+    if (step.kind === "rates" && !rateCardFile) {
+      return "Please upload your rate card.";
+    }
+    if (step.kind === "collaborations" && selected.length === 0) {
+      return "Please select at least one collaboration type.";
+    }
+
+    return "";
   }
 
   async function submitBusinessRequest() {
@@ -302,7 +442,7 @@ export function N5ClubPlatform() {
               >
                 <Logo />
               </button>
-              <span className="screen-state">{headerLabel}</span>
+              {path === "entry" ? <ContactMenu /> : <span className="screen-state">{headerLabel}</span>}
             </header>
 
             <div className="screen-content">
@@ -320,13 +460,28 @@ export function N5ClubPlatform() {
                 <CreatorStepScreen
                   creatorForm={creatorForm}
                   currentStepIndex={creatorStep}
+                  insightFileNames={insightFiles.map((file) => file.name)}
                   onContinue={advanceCreator}
                   onBack={goBack}
-                  onProfilePhotoChange={setProfilePhotoFile}
+                  onInsightFilesChange={(files) => {
+                    setStepError("");
+                    setInsightFiles(files);
+                  }}
+                  onProfilePhotoChange={(file) => {
+                    setStepError("");
+                    setProfilePhotoFile(file);
+                  }}
+                  onRateCardChange={(file) => {
+                    setStepError("");
+                    setRateCardFile(file);
+                  }}
                   onUpdateCreator={updateCreatorField}
                   onToggle={toggleCreatorOption}
                   profilePhotoName={profilePhotoFile?.name ?? ""}
+                  profilePhotoPreviewUrl={profilePhotoPreviewUrl}
+                  rateCardName={rateCardFile?.name ?? ""}
                   selected={creatorSelections[creatorStep] ?? []}
+                  stepError={stepError}
                   submitState={submitState}
                   step={currentStep}
                 />
@@ -386,8 +541,9 @@ function DesktopHomePanel() {
           className="desktop-hero-logo"
           src="/n5club-wordmark.png"
         />
+        <h1 className="desktop-home-headline">MEET THE CREATORS YOUR BUSINESS NEEDS.</h1>
         <p className="desktop-brand-copy">
-          Elevating visibility for beauty, lifestyle and premium brands through curated creators.
+          Curated influencers, models and content creators for Dubai&apos;s beauty, wellness and lifestyle scene.
         </p>
       </div>
     </>
@@ -406,7 +562,7 @@ function DesktopFlowPanel() {
         </p>
       </div>
       <div className="desktop-flow-list" aria-label="Platform modules">
-        {["Entry", "Profile", "Insights", "Rates", "Submit"].map((item, index) => (
+        {["Type", "Interests", "Location", "Socials", "Profile", "Insights", "Rate Card", "Submit"].map((item, index) => (
           <span className="desktop-flow-item" key={item}>
             <em>{String(index + 1).padStart(2, "0")}</em>
             {item}
@@ -488,9 +644,9 @@ async function uploadSupabaseFile(bucket: string, path: string, file: File) {
   return path;
 }
 
-function createUploadPath(file: File) {
+function createUploadPath(folder: string, file: File) {
   const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-  return `profile-photos/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+  return `${folder}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
 }
 
 function Logo() {
@@ -498,6 +654,31 @@ function Logo() {
     <span className="n5-logo">
       <img alt="Nº5 CLUB" className="n5-logo-image" src="/n5club-wordmark.png" />
     </span>
+  );
+}
+
+function ContactMenu() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="contact-menu">
+      <button
+        aria-expanded={isOpen}
+        className="contact-trigger"
+        onClick={() => setIsOpen((current) => !current)}
+        type="button"
+      >
+        Contact
+      </button>
+      {isOpen && (
+        <div className="contact-popover">
+          <a href="mailto:contact@n5club.ae">contact@n5club.ae</a>
+          <a href="https://wa.me/971585579217" rel="noreferrer" target="_blank">
+            WhatsApp 058 557 9217
+          </a>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -521,16 +702,19 @@ function EntryScreen({
           className="entry-logo-large"
           src="/n5club-wordmark.png"
         />
-        <p className="subtitle">Elevating visibility for your brand.</p>
+        <h1>MEET THE CREATORS YOUR BUSINESS NEEDS.</h1>
+        <p className="subtitle">
+          Curated influencers, models and content creators for Dubai&apos;s beauty, wellness and lifestyle scene.
+        </p>
       </div>
       <div className="entry-actions">
-        <button className="choice-card light" onClick={onCreator} type="button">
+        <button className="choice-card" onClick={onCreator} type="button">
           <strong>I&apos;M A CREATOR</strong>
-          <span>Join the curated Nº5 talent network</span>
+          <span>Join N°5 CLUB and get discovered by businesses.</span>
         </button>
-        <button className="choice-card dark" onClick={onBusiness} type="button">
+        <button className="choice-card" onClick={onBusiness} type="button">
           <strong>I&apos;M A BUSINESS</strong>
-          <span>Book premium creators for your brand</span>
+          <span>Discover creators for your next collaboration.</span>
         </button>
       </div>
     </section>
@@ -540,25 +724,37 @@ function EntryScreen({
 function CreatorStepScreen({
   creatorForm,
   currentStepIndex,
+  insightFileNames,
   onBack,
   onContinue,
+  onInsightFilesChange,
   onProfilePhotoChange,
+  onRateCardChange,
   onToggle,
   onUpdateCreator,
   profilePhotoName,
+  profilePhotoPreviewUrl,
+  rateCardName,
   selected,
+  stepError,
   submitState,
   step,
 }: {
   creatorForm: CreatorForm;
   currentStepIndex: number;
+  insightFileNames: string[];
   onBack: () => void;
   onContinue: () => void | Promise<void>;
+  onInsightFilesChange: (files: File[]) => void;
   onProfilePhotoChange: (file: File | null) => void;
+  onRateCardChange: (file: File | null) => void;
   onToggle: (option: string) => void;
   onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
   profilePhotoName: string;
+  profilePhotoPreviewUrl: string;
+  rateCardName: string;
   selected: readonly string[];
+  stepError: string;
   submitState: SubmitState;
   step: (typeof creatorSteps)[number];
 }) {
@@ -566,26 +762,6 @@ function CreatorStepScreen({
 
   return (
     <section className="flow-screen">
-      <div className="step-nav" aria-label="Creator form navigation">
-        <button
-          className="step-nav-button"
-          disabled={currentStepIndex === 0 || submitState === "submitting"}
-          onClick={onBack}
-          type="button"
-        >
-          Previous
-        </button>
-        {!isLastStep && (
-          <button
-            className="step-nav-button"
-            disabled={submitState === "submitting"}
-            onClick={onContinue}
-            type="button"
-          >
-            Next
-          </button>
-        )}
-      </div>
       <div className="flow-copy">
         <h1>{step.title}</h1>
         {step.helper && <p>{step.helper}</p>}
@@ -593,6 +769,14 @@ function CreatorStepScreen({
 
       {step.kind === "chips" && (
         <ChipGroup onToggle={onToggle} options={step.options} selected={selected} />
+      )}
+
+      {step.kind === "location" && (
+        <ChipGroup
+          onToggle={(option) => onUpdateCreator("location", option)}
+          options={step.options}
+          selected={creatorForm.location ? [creatorForm.location] : []}
+        />
       )}
 
       {step.kind === "platforms" && (
@@ -650,6 +834,19 @@ function CreatorStepScreen({
               value={creatorForm.socialHandles.Snapchat}
             />
           )}
+          {selected.includes("Other") && (
+            <FormField
+              label="Other platform"
+              onChange={(value) =>
+                onUpdateCreator("socialHandles", {
+                  ...creatorForm.socialHandles,
+                  Other: value,
+                })
+              }
+              placeholder="@yourusername"
+              value={creatorForm.socialHandles.Other}
+            />
+          )}
           <p className="muted-note">Fields appear only for the platforms selected above.</p>
         </div>
       )}
@@ -675,18 +872,11 @@ function CreatorStepScreen({
             type="email"
             value={creatorForm.email}
           />
-          <FormField
-            label="Phone"
-            onChange={(value) => onUpdateCreator("phone", value)}
-            placeholder="+971..."
-            type="tel"
-            value={creatorForm.phone}
-          />
-          <FormField
-            label="Location"
-            onChange={(value) => onUpdateCreator("location", value)}
-            placeholder="Dubai, UAE"
-            value={creatorForm.location}
+          <PhoneField
+            countryCode={creatorForm.phoneCountryCode}
+            onCountryCodeChange={(value) => onUpdateCreator("phoneCountryCode", value)}
+            onPhoneChange={(value) => onUpdateCreator("phone", value)}
+            phone={creatorForm.phone}
           />
           <NationalitySelect
             onChange={(value) => onUpdateCreator("nationality", value)}
@@ -700,7 +890,10 @@ function CreatorStepScreen({
                 onChange={(event) => onProfilePhotoChange(event.target.files?.[0] ?? null)}
                 type="file"
               />
-              <strong>{profilePhotoName ? "PHOTO ADDED" : "+ ADD"}</strong>
+              {profilePhotoPreviewUrl && (
+                <img alt="" className="photo-preview" src={profilePhotoPreviewUrl} />
+              )}
+              <strong>{profilePhotoName ? "REPLACE PHOTO" : "+ ADD"}</strong>
               <span>{profilePhotoName || "JPG, PNG or WEBP"}</span>
             </label>
           </div>
@@ -708,42 +901,47 @@ function CreatorStepScreen({
       )}
 
       {step.kind === "insights" && (
-        <InsightsFields creatorForm={creatorForm} onUpdateCreator={onUpdateCreator} />
+        <InsightsFields
+          creatorForm={creatorForm}
+          insightFileNames={insightFileNames}
+          onInsightFilesChange={onInsightFilesChange}
+          onUpdateCreator={onUpdateCreator}
+        />
       )}
       {step.kind === "rates" && (
-        <RatesFields creatorForm={creatorForm} onUpdateCreator={onUpdateCreator} />
+        <RatesFields onRateCardChange={onRateCardChange} rateCardName={rateCardName} />
       )}
 
       {step.kind === "collaborations" && (
         <div className="stacked-flow">
           <ChipGroup onToggle={onToggle} options={step.options} selected={selected} />
-          <div>
-            <p className="field-label">Availability</p>
-            <ChipGroup
-              onToggle={(option) => onUpdateCreator("availability", option)}
-              options={["Available", "Limited", "Not Available"]}
-              selected={[creatorForm.availability]}
-            />
-          </div>
         </div>
       )}
 
+      {stepError && <p className="submit-error">{stepError}</p>}
       {submitState === "error" && (
         <p className="submit-error">Submission failed. Please try again.</p>
       )}
 
-      <button
-        className="bottom-action"
-        disabled={submitState === "submitting"}
-        onClick={onContinue}
-        type="button"
-      >
-        {submitState === "submitting"
-          ? "SENDING..."
-          : step.kind === "collaborations"
-            ? "SUBMIT APPLICATION"
-            : "CONTINUE"}
-      </button>
+      <div className="flow-footer">
+        <button
+          className="back-action"
+          disabled={currentStepIndex === 0 || submitState === "submitting"}
+          onClick={onBack}
+          type="button"
+        >
+          Back
+        </button>
+        <button
+          aria-label={isLastStep ? "Submit application" : "Next step"}
+          className="arrow-action"
+          disabled={submitState === "submitting"}
+          onClick={onContinue}
+          type="button"
+        >
+          {submitState === "submitting" ? "..." : isLastStep ? "Submit →" : "→"}
+        </button>
+      </div>
     </section>
   );
 }
@@ -836,14 +1034,18 @@ function BusinessScreen({
       {submitState === "error" && (
         <p className="submit-error">Submission failed. Please try again.</p>
       )}
-      <button
-        className="bottom-action"
-        disabled={submitState === "submitting"}
-        onClick={onContinue}
-        type="button"
-      >
-        {submitState === "submitting" ? "SENDING..." : "CONTINUE"}
-      </button>
+      <div className="flow-footer">
+        <span />
+        <button
+          aria-label="Submit business request"
+          className="arrow-action"
+          disabled={submitState === "submitting"}
+          onClick={onContinue}
+          type="button"
+        >
+          {submitState === "submitting" ? "..." : "Submit →"}
+        </button>
+      </div>
     </section>
   );
 }
@@ -915,6 +1117,43 @@ function FormField({
   );
 }
 
+function PhoneField({
+  countryCode,
+  onCountryCodeChange,
+  onPhoneChange,
+  phone,
+}: {
+  countryCode: string;
+  onCountryCodeChange: (value: string) => void;
+  onPhoneChange: (value: string) => void;
+  phone: string;
+}) {
+  return (
+    <label className="mobile-field">
+      <span>Phone</span>
+      <div className="phone-control">
+        <select
+          aria-label="Phone country code"
+          onChange={(event) => onCountryCodeChange(event.target.value)}
+          value={countryCode}
+        >
+          {countryOptions.map((country) => (
+            <option key={`${country.code}-${country.dial}`} value={country.dial}>
+              {country.dial} {country.name}
+            </option>
+          ))}
+        </select>
+        <input
+          onChange={(event) => onPhoneChange(event.target.value)}
+          placeholder="58 557 9217"
+          type="tel"
+          value={phone}
+        />
+      </div>
+    </label>
+  );
+}
+
 function NationalitySelect({
   onChange,
   value,
@@ -923,7 +1162,17 @@ function NationalitySelect({
   value: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const selectedNationality = nationalities.find((nationality) => nationality.label === value);
+  const [query, setQuery] = useState("");
+  const selectedCountry = countryOptions.find((country) => country.name === value);
+  const filteredCountries = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    if (!normalizedQuery) return countryOptions;
+
+    return countryOptions.filter((country) =>
+      country.name.toLowerCase().includes(normalizedQuery) ||
+      country.dial.includes(normalizedQuery.replace(/\s/g, "")),
+    );
+  }, [query]);
 
   return (
     <div className="mobile-field nationality-field">
@@ -933,17 +1182,25 @@ function NationalitySelect({
           aria-expanded={isOpen}
           aria-haspopup="listbox"
           className="nationality-trigger"
-          onClick={() => setIsOpen((current) => !current)}
+          onClick={() => {
+            setIsOpen((current) => !current);
+            setQuery("");
+          }}
           type="button"
         >
-          <span
-            aria-hidden="true"
-            className={`flag-badge flag-${selectedNationality?.code ?? "empty"}`}
-          />
-          <span>{selectedNationality?.label ?? "Select your nationality"}</span>
+          {selectedCountry ? <CountryFlag code={selectedCountry.code} /> : <span className="flag-placeholder" />}
+          <span>{selectedCountry ? `${selectedCountry.name} ${selectedCountry.dial}` : "Select your nationality"}</span>
         </button>
         {isOpen && (
           <div className="nationality-menu" role="listbox">
+            <input
+              autoFocus
+              className="nationality-search"
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search country or dial code, e.g. +33"
+              type="search"
+              value={query}
+            />
             <button
               className="nationality-option"
               onClick={() => {
@@ -953,25 +1210,30 @@ function NationalitySelect({
               role="option"
               type="button"
             >
-              <span aria-hidden="true" className="flag-badge flag-empty" />
+              <span className="flag-placeholder" />
               Select your nationality
             </button>
-            {nationalities.map((nationality) => (
+            {filteredCountries.map((country) => (
               <button
-                aria-selected={value === nationality.label}
+                aria-selected={value === country.name}
                 className="nationality-option"
-                key={nationality.label}
+                key={country.code}
                 onClick={() => {
-                  onChange(nationality.label);
+                  onChange(country.name);
                   setIsOpen(false);
+                  setQuery("");
                 }}
                 role="option"
                 type="button"
               >
-                <span aria-hidden="true" className={`flag-badge flag-${nationality.code}`} />
-                {nationality.label}
+                <CountryFlag code={country.code} />
+                <span>{country.name}</span>
+                <em>{country.dial}</em>
               </button>
             ))}
+            {filteredCountries.length === 0 && (
+              <p className="nationality-empty">No country found.</p>
+            )}
           </div>
         )}
       </div>
@@ -979,11 +1241,26 @@ function NationalitySelect({
   );
 }
 
+function CountryFlag({ code }: { code: string }) {
+  return (
+    <img
+      alt=""
+      className="flag-image"
+      loading="lazy"
+      src={`https://flagcdn.com/w40/${code}.png`}
+    />
+  );
+}
+
 function InsightsFields({
   creatorForm,
+  insightFileNames,
+  onInsightFilesChange,
   onUpdateCreator,
 }: {
   creatorForm: CreatorForm;
+  insightFileNames: string[];
+  onInsightFilesChange: (files: File[]) => void;
   onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
 }) {
   return (
@@ -993,82 +1270,74 @@ function InsightsFields({
         <FormField
           label="Followers"
           onChange={(value) => onUpdateCreator("followers", value)}
-          placeholder="82K"
+          placeholder="e.g. 82K"
           value={creatorForm.followers}
         />
         <FormField
           label="Avg. story views"
           onChange={(value) => onUpdateCreator("avgStoryViews", value)}
-          placeholder="14K"
+          placeholder="e.g. 14K"
           value={creatorForm.avgStoryViews}
         />
         <FormField
           label="Avg. reel views"
           onChange={(value) => onUpdateCreator("avgReelViews", value)}
-          placeholder="38K"
+          placeholder="e.g. 38K"
           value={creatorForm.avgReelViews}
         />
         <FormField
           label="Engagement rate"
           onChange={(value) => onUpdateCreator("engagementRate", value)}
-          placeholder="4.8%"
+          placeholder="e.g. 4.8%"
           value={creatorForm.engagementRate}
         />
       </div>
       <p className="field-label audience-label">Audience</p>
       <FormField
-        label="Gender"
+        label="Gender split"
         onChange={(value) => onUpdateCreator("audienceGender", value)}
-        placeholder="Female 72%"
+        placeholder="Female __%, Male __%, Other/Mixed __%"
         value={creatorForm.audienceGender}
       />
-      <button className="upload-pill" type="button">
+      <label className="upload-pill">
+        <input
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          multiple
+          onChange={(event) => onInsightFilesChange(Array.from(event.target.files ?? []))}
+          type="file"
+        />
         <strong>UPLOAD INSIGHTS</strong>
-        <span>PNG, JPG or PDF</span>
-      </button>
+        <span>
+          {insightFileNames.length
+            ? `${insightFileNames.length} file${insightFileNames.length > 1 ? "s" : ""} added`
+            : "PNG, JPG or PDF"}
+        </span>
+      </label>
     </div>
   );
 }
 
 function RatesFields({
-  creatorForm,
-  onUpdateCreator,
+  onRateCardChange,
+  rateCardName,
 }: {
-  creatorForm: CreatorForm;
-  onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
+  onRateCardChange: (file: File | null) => void;
+  rateCardName: string;
 }) {
-  const rates = [
-    ["instagramStory", "Instagram", "Story"],
-    ["instagramReel", "Instagram", "Reel"],
-    ["ugcOneVideo", "UGC", "1 Video"],
-    ["ugcThreeVideos", "UGC", "3 Videos"],
-    ["modelHourly", "Model", "Hourly"],
-    ["modelHalfDay", "Model", "Half Day"],
-  ] as const;
-
   return (
     <div className="stacked-flow">
-      <div className="rate-grid">
-        {rates.map(([key, group, title]) => (
-          <label className="rate-card" key={key}>
-            <span>{group}</span>
-            <strong>{title}</strong>
-            <input
-              onChange={(event) =>
-                onUpdateCreator("rates", {
-                  ...creatorForm.rates,
-                  [key]: event.target.value,
-                })
-              }
-              placeholder="AED ___"
-              value={creatorForm.rates[key]}
-            />
-          </label>
-        ))}
-      </div>
-      <button className="upload-pill rate-upload" type="button">
-        UPLOAD RATE CARD (PDF)
-      </button>
+      <label className="upload-pill rate-upload-card">
+        <input
+          accept="application/pdf,image/jpeg,image/png,image/webp"
+          onChange={(event) => onRateCardChange(event.target.files?.[0] ?? null)}
+          type="file"
+        />
+        <strong>{rateCardName ? "RATE CARD ADDED" : "UPLOAD RATE CARD"}</strong>
+        <span>{rateCardName || "PDF, PNG or JPG"}</span>
+      </label>
+      <p className="muted-note">
+        Upload your complete current rate card. We keep the original file for review.
+      </p>
     </div>
   );
 }
