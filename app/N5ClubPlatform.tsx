@@ -305,11 +305,11 @@ export function N5ClubPlatform() {
         : null;
       const insightFilePaths = await Promise.all(
         insightFiles.map((file) =>
-          uploadSupabaseFile("creator-uploads", createUploadPath("insight-files", file), file),
+          uploadSupabaseFile("creator-uploads", createUploadPath("profile-photos/insight-files", file), file),
         ),
       );
       const rateCardPath = rateCardFile
-        ? await uploadSupabaseFile("creator-uploads", createUploadPath("rate-cards", rateCardFile), rateCardFile)
+        ? await uploadSupabaseFile("creator-uploads", createUploadPath("profile-photos/rate-cards", rateCardFile), rateCardFile)
         : null;
       const selectedPlatforms = creatorSelections[3] ?? [];
       const selectedHandles = Object.fromEntries(
@@ -337,6 +337,8 @@ export function N5ClubPlatform() {
           avg_reel_views: creatorForm.avgReelViews,
           engagement_rate: creatorForm.engagementRate,
           audience_gender: creatorForm.audienceGender,
+          insight_file_paths: insightFilePaths,
+          rate_card_path: rateCardPath,
         },
         collaboration_types: creatorSelections[7] ?? [],
       };
@@ -344,13 +346,6 @@ export function N5ClubPlatform() {
       if (profilePhotoPath) {
         payload.profile_photo_path = profilePhotoPath;
       }
-      if (insightFilePaths.length) {
-        payload.insight_file_paths = insightFilePaths;
-      }
-      if (rateCardPath) {
-        payload.rate_card_path = rateCardPath;
-      }
-
       await insertSupabaseRow("creator_applications", payload);
       setSubmitState("idle");
       setPath("done");
@@ -1301,7 +1296,7 @@ function InsightsFields({
       />
       <label className="upload-pill">
         <input
-          accept="image/jpeg,image/png,image/webp,application/pdf"
+          accept="image/jpeg,image/png,image/webp"
           multiple
           onChange={(event) => onInsightFilesChange(Array.from(event.target.files ?? []))}
           type="file"
@@ -1310,7 +1305,7 @@ function InsightsFields({
         <span>
           {insightFileNames.length
             ? `${insightFileNames.length} file${insightFileNames.length > 1 ? "s" : ""} added`
-            : "PNG, JPG or PDF"}
+            : "PNG, JPG or WEBP"}
         </span>
       </label>
     </div>
@@ -1328,12 +1323,12 @@ function RatesFields({
     <div className="stacked-flow">
       <label className="upload-pill rate-upload-card">
         <input
-          accept="application/pdf,image/jpeg,image/png,image/webp"
+          accept="image/jpeg,image/png,image/webp"
           onChange={(event) => onRateCardChange(event.target.files?.[0] ?? null)}
           type="file"
         />
         <strong>{rateCardName ? "RATE CARD ADDED" : "UPLOAD RATE CARD"}</strong>
-        <span>{rateCardName || "PDF, PNG or JPG"}</span>
+        <span>{rateCardName || "PNG, JPG or WEBP"}</span>
       </label>
       <p className="muted-note">
         Upload your complete current rate card. We keep the original file for review.

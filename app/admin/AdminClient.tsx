@@ -26,7 +26,7 @@ type CreatorApplication = {
   platforms: string[] | null;
   social_handles: Record<string, string> | null;
   followers: Record<string, string> | null;
-  insights: Record<string, string> | null;
+  insights: Record<string, unknown> | null;
   collaboration_types: string[] | null;
   profile_photo_path?: string | null;
   profile_photo_url?: string;
@@ -335,7 +335,8 @@ async function loadDashboardData(accessToken: string): Promise<DashboardData> {
   ]);
   const creatorsWithPhotos = await Promise.all(
     creators.map(async (creator) => {
-      const insightPaths = creator.insight_file_paths ?? [];
+      const insightPaths = getInsightFilePaths(creator);
+      const rateCardPath = getRateCardPath(creator);
 
       return {
         ...creator,
@@ -345,8 +346,8 @@ async function loadDashboardData(accessToken: string): Promise<DashboardData> {
         insight_file_urls: await Promise.all(
           insightPaths.map((path) => createSignedStorageUrl("creator-uploads", path, accessToken)),
         ).then((urls) => urls.filter(Boolean) as string[]),
-        rate_card_url: creator.rate_card_path
-          ? await createSignedStorageUrl("creator-uploads", creator.rate_card_path, accessToken)
+        rate_card_url: rateCardPath
+          ? await createSignedStorageUrl("creator-uploads", rateCardPath, accessToken)
           : undefined,
       };
     }),
@@ -465,16 +466,16 @@ function CreatorTable({ creators }: { creators: CreatorApplication[] }) {
               <td className="px-5 py-5 align-top">
                 <p>Followers: {creator.followers?.instagram || "-"}</p>
                 <p className="mt-1 text-[#6f6f6f]">
-                  Story: {creator.insights?.avg_story_views || "-"}
+                  Story: {formatInsightValue(creator.insights, "avg_story_views")}
                 </p>
                 <p className="mt-1 text-[#6f6f6f]">
-                  Reel: {creator.insights?.avg_reel_views || "-"}
+                  Reel: {formatInsightValue(creator.insights, "avg_reel_views")}
                 </p>
                 <p className="mt-1 text-[#6f6f6f]">
-                  Engagement: {creator.insights?.engagement_rate || "-"}
+                  Engagement: {formatInsightValue(creator.insights, "engagement_rate")}
                 </p>
                 <p className="mt-1 text-[#6f6f6f]">
-                  Audience: {creator.insights?.audience_gender || "-"}
+                  Audience: {formatInsightValue(creator.insights, "audience_gender")}
                 </p>
               </td>
               <td className="px-5 py-5 align-top">
@@ -569,6 +570,23 @@ function formatHandles(handles: Record<string, string> | null) {
   if (!handles) return "-";
   const values = Object.values(handles).filter(Boolean);
   return values.length ? values.join(", ") : "-";
+}
+
+function getInsightFilePaths(creator: CreatorApplication) {
+  if (creator.insight_file_paths?.length) return creator.insight_file_paths;
+  const fallback = creator.insights?.insight_file_paths;
+  return Array.isArray(fallback) ? fallback.filter((path): path is string => typeof path === "string") : [];
+}
+
+function getRateCardPath(creator: CreatorApplication) {
+  if (creator.rate_card_path) return creator.rate_card_path;
+  const fallback = creator.insights?.rate_card_path;
+  return typeof fallback === "string" ? fallback : undefined;
+}
+
+function formatInsightValue(insights: Record<string, unknown> | null, key: string) {
+  const value = insights?.[key];
+  return typeof value === "string" && value ? value : "-";
 }
 
 function FileLinks({
