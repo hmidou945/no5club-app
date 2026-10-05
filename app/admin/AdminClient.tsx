@@ -74,6 +74,7 @@ export function AdminClient() {
   const [activeView, setActiveView] = useState<ActiveView>("creators");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilters)[number]>("all");
+  const [facetFilter, setFacetFilter] = useState("all");
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [selectedCreatorId, setSelectedCreatorId] = useState<string | null>(null);
   const [selectedBusinessId, setSelectedBusinessId] = useState<string | null>(null);
@@ -84,12 +85,19 @@ export function AdminClient() {
   const [notice, setNotice] = useState("");
 
   const filteredCreators = useMemo(
-    () => sortCreators(filterCreators(data.creators, query, statusFilter), sortMode),
-    [data.creators, query, statusFilter, sortMode],
+    () => sortCreators(filterCreators(data.creators, query, statusFilter, facetFilter), sortMode),
+    [data.creators, facetFilter, query, statusFilter, sortMode],
   );
   const filteredBusinesses = useMemo(
-    () => sortBusinesses(filterBusinesses(data.businesses, query, statusFilter), sortMode),
-    [data.businesses, query, statusFilter, sortMode],
+    () => sortBusinesses(filterBusinesses(data.businesses, query, statusFilter, facetFilter), sortMode),
+    [data.businesses, facetFilter, query, statusFilter, sortMode],
+  );
+  const facetOptions = useMemo(
+    () =>
+      activeView === "creators"
+        ? getCreatorFacetOptions(data.creators)
+        : getBusinessFacetOptions(data.businesses),
+    [activeView, data.businesses, data.creators],
   );
   const selectedCreator = useMemo(
     () => filteredCreators.find((creator) => creator.id === selectedCreatorId) ?? filteredCreators[0] ?? null,
@@ -349,6 +357,7 @@ export function AdminClient() {
               onClick={() => {
                 setActiveView("creators");
                 setSelectedCreatorId(null);
+                setFacetFilter("all");
               }}
             >
               Creators
@@ -358,6 +367,7 @@ export function AdminClient() {
               onClick={() => {
                 setActiveView("businesses");
                 setSortMode((current) => (current === "followers" ? "newest" : current));
+                setFacetFilter("all");
               }}
             >
               Businesses
@@ -378,7 +388,7 @@ export function AdminClient() {
         </div>
 
         <section className="mt-4 border border-[#e8e3da] bg-white p-4">
-          <div className="grid grid-cols-[minmax(260px,1fr)_220px_220px] gap-3 max-[900px]:grid-cols-1">
+          <div className="grid grid-cols-[minmax(260px,1fr)_200px_220px_220px] gap-3 max-[1100px]:grid-cols-2 max-[700px]:grid-cols-1">
             <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
               Search
               <input
@@ -401,6 +411,21 @@ export function AdminClient() {
                 {statusFilters.map((item) => (
                   <option key={item} value={item}>
                     {item === "all" ? "All statuses" : item}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+              Segment
+              <select
+                className="field-control rounded-none bg-white"
+                onChange={(event) => setFacetFilter(event.target.value)}
+                value={facetFilter}
+              >
+                <option value="all">All segments</option>
+                {facetOptions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
                   </option>
                 ))}
               </select>
@@ -593,12 +618,14 @@ function filterCreators(
   creators: CreatorApplication[],
   query: string,
   statusFilter: (typeof statusFilters)[number],
+  facetFilter: string,
 ) {
   const normalizedQuery = query.trim().toLowerCase();
 
   return creators.filter((creator) => {
     const status = creator.status ?? "new";
     if (statusFilter !== "all" && status !== statusFilter) return false;
+    if (facetFilter !== "all" && !getCreatorFacetTokens(creator).includes(facetFilter)) return false;
     if (!normalizedQuery) return true;
 
     return [
@@ -624,12 +651,14 @@ function filterBusinesses(
   businesses: BusinessRequest[],
   query: string,
   statusFilter: (typeof statusFilters)[number],
+  facetFilter: string,
 ) {
   const normalizedQuery = query.trim().toLowerCase();
 
   return businesses.filter((business) => {
     const status = business.status ?? "new";
     if (statusFilter !== "all" && status !== statusFilter) return false;
+    if (facetFilter !== "all" && !getBusinessFacetTokens(business).includes(facetFilter)) return false;
     if (!normalizedQuery) return true;
 
     return [
@@ -648,6 +677,31 @@ function filterBusinesses(
       .toLowerCase()
       .includes(normalizedQuery);
   });
+}
+
+function getCreatorFacetOptions(creators: CreatorApplication[]) {
+  return Array.from(new Set(creators.flatMap(getCreatorFacetTokens))).sort();
+}
+
+function getBusinessFacetOptions(businesses: BusinessRequest[]) {
+  return Array.from(new Set(businesses.flatMap(getBusinessFacetTokens))).sort();
+}
+
+function getCreatorFacetTokens(creator: CreatorApplication) {
+  return [
+    creator.location ? `Location: ${creator.location}` : "",
+    creator.nationality ? `Nationality: ${creator.nationality}` : "",
+    ...(creator.creator_types ?? []).map((value) => `Type: ${value}`),
+    ...(creator.interests ?? []).map((value) => `Interest: ${value}`),
+    ...(creator.collaboration_types ?? []).map((value) => `Collab: ${value}`),
+  ].filter(Boolean);
+}
+
+function getBusinessFacetTokens(business: BusinessRequest) {
+  return [
+    ...(business.category ?? []).map((value) => `Category: ${value}`),
+    ...(business.needs ?? []).map((value) => `Need: ${value}`),
+  ].filter(Boolean);
 }
 
 function sortCreators(creators: CreatorApplication[], sortMode: SortMode) {
@@ -685,6 +739,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           "Platforms",
           "Followers",
           "Audience",
+          "Rates",
           "Status",
           "Internal notes",
           "Submitted",
@@ -714,6 +769,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           formatListForCsv(creator.platforms),
           creator.followers?.instagram ?? "",
           formatInsightValue(creator.insights, "audience_gender"),
+          formatRateCardDetails(creator),
           creator.status ?? "new",
           creator.internal_notes ?? "",
           creator.created_at,
@@ -903,6 +959,12 @@ function CreatorDetail({
             insightUrls={creator.insight_file_urls ?? []}
             rateCardUrl={creator.rate_card_url}
           />
+          <div className="mt-5">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+              Indexed rates
+            </p>
+            <RateCardRows creator={creator} />
+          </div>
         </DetailSection>
       </div>
 
@@ -999,6 +1061,35 @@ function InsightRows({ creator }: { creator: CreatorApplication }) {
         <div className="flex justify-between gap-4 border-b border-[#eee9df] pb-2 last:border-b-0" key={label}>
           <span className="text-[#6f6f6f]">{label}</span>
           <strong className="text-right">{value}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RateCardRows({ creator }: { creator: CreatorApplication }) {
+  const rateCard = getRateCardDetails(creator);
+  if (!rateCard) return <p className="text-[#6f6f6f]">No indexed rates yet.</p>;
+
+  const currency = rateCard.currency || "";
+  const rows = [
+    ["Story", rateCard.instagram_story],
+    ["Reel", rateCard.instagram_reel],
+    ["Post", rateCard.instagram_post],
+    ["Package", rateCard.package_rate],
+    ["Notes", rateCard.notes],
+  ].filter(([, value]) => Boolean(value));
+
+  if (rows.length === 0) return <p className="text-[#6f6f6f]">No indexed rates yet.</p>;
+
+  return (
+    <div className="grid gap-2">
+      {rows.map(([label, value]) => (
+        <div className="flex justify-between gap-4 border-b border-[#eee9df] pb-2 last:border-b-0" key={label}>
+          <span className="text-[#6f6f6f]">{label}</span>
+          <strong className="text-right">
+            {label === "Notes" || !currency ? value : `${currency} ${value}`}
+          </strong>
         </div>
       ))}
     </div>
@@ -1262,6 +1353,25 @@ function getRateCardPath(creator: CreatorApplication) {
   if (creator.rate_card_path) return creator.rate_card_path;
   const fallback = creator.insights?.rate_card_path;
   return typeof fallback === "string" ? fallback : undefined;
+}
+
+function getRateCardDetails(creator: CreatorApplication) {
+  const value = creator.insights?.rate_card;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, string>;
+}
+
+function formatRateCardDetails(creator: CreatorApplication) {
+  const rateCard = getRateCardDetails(creator);
+  if (!rateCard) return "";
+  const currency = rateCard.currency || "";
+  return [
+    rateCard.instagram_story ? `Story ${currency} ${rateCard.instagram_story}`.trim() : "",
+    rateCard.instagram_reel ? `Reel ${currency} ${rateCard.instagram_reel}`.trim() : "",
+    rateCard.instagram_post ? `Post ${currency} ${rateCard.instagram_post}`.trim() : "",
+    rateCard.package_rate ? `Package ${currency} ${rateCard.package_rate}`.trim() : "",
+    rateCard.notes ? `Notes: ${rateCard.notes}` : "",
+  ].filter(Boolean).join(" / ");
 }
 
 function formatInsightValue(insights: Record<string, unknown> | null, key: string) {

@@ -985,6 +985,28 @@ button {
   border-radius: 28px;
 }
 
+.rate-review-card {
+  display: grid;
+  gap: 16px;
+  border: 1px solid #e2ded6;
+  border-radius: 28px;
+  background: #fff;
+  padding: 18px;
+}
+
+.rate-review-card > div > span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.rate-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .business-needs {
   display: grid;
   gap: 14px;
@@ -1277,7 +1299,48 @@ a:focus-visible {
   .flow-screen,
   .confirmation-screen {
     min-height: calc(100vh - 86px);
-    padding: 28px 22px 22px;
+    padding: 24px 22px 18px;
+  }
+
+  .flow-screen {
+    gap: 22px;
+  }
+
+  .flow-copy h1 {
+    font-size: clamp(30px, 9vw, 38px);
+  }
+
+  .subtitle,
+  .flow-copy p,
+  .confirmation-copy span {
+    font-size: 16px;
+  }
+
+  .chip {
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 15px;
+  }
+
+  .stacked-flow {
+    gap: 15px;
+  }
+
+  .stat-grid,
+  .rate-grid,
+  .audience-grid,
+  .rate-review-grid,
+  .pill-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rate-upload-card {
+    min-height: 128px;
+  }
+
+  .photo-upload {
+    width: 100%;
+    max-width: none;
   }
 
   .entry-brand-visual {

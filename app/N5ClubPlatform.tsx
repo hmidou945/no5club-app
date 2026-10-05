@@ -12,6 +12,15 @@ type AudienceGender = {
   otherMixed: string;
 };
 
+type RateCardDetails = {
+  currency: string;
+  instagramStory: string;
+  instagramReel: string;
+  instagramPost: string;
+  packageRate: string;
+  notes: string;
+};
+
 type CreatorForm = {
   firstName: string;
   lastName: string;
@@ -26,6 +35,7 @@ type CreatorForm = {
   avgReelViews: string;
   engagementRate: string;
   audienceGender: AudienceGender;
+  rateCard: RateCardDetails;
 };
 
 type BusinessForm = {
@@ -191,6 +201,14 @@ function createInitialCreatorForm(): CreatorForm {
       female: "",
       male: "",
       otherMixed: "",
+    },
+    rateCard: {
+      currency: "AED",
+      instagramStory: "",
+      instagramReel: "",
+      instagramPost: "",
+      packageRate: "",
+      notes: "",
     },
   };
 }
@@ -449,6 +467,16 @@ export function N5ClubPlatform() {
             female: creatorForm.audienceGender.female,
             male: creatorForm.audienceGender.male,
             other_mixed: creatorForm.audienceGender.otherMixed,
+          },
+          rate_card: {
+            currency: creatorForm.rateCard.currency,
+            instagram_story: creatorForm.rateCard.instagramStory,
+            instagram_reel: creatorForm.rateCard.instagramReel,
+            instagram_post: creatorForm.rateCard.instagramPost,
+            package_rate: creatorForm.rateCard.packageRate,
+            notes: creatorForm.rateCard.notes,
+            original_file_name: rateCardFile?.name ?? "",
+            extraction_status: "manual_review",
           },
           insight_file_paths: insightFilePaths,
           rate_card_path: rateCardPath,
@@ -1074,7 +1102,12 @@ function CreatorStepScreen({
         />
       )}
       {step.kind === "rates" && (
-        <RatesFields onRateCardChange={onRateCardChange} rateCardName={rateCardName} />
+        <RatesFields
+          creatorForm={creatorForm}
+          onRateCardChange={onRateCardChange}
+          onUpdateCreator={onUpdateCreator}
+          rateCardName={rateCardName}
+        />
       )}
 
       {step.kind === "collaborations" && (
@@ -1608,12 +1641,23 @@ function InsightsFields({
 }
 
 function RatesFields({
+  creatorForm,
   onRateCardChange,
+  onUpdateCreator,
   rateCardName,
 }: {
+  creatorForm: CreatorForm;
   onRateCardChange: (file: File | null) => void;
+  onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
   rateCardName: string;
 }) {
+  function updateRateCard(field: keyof RateCardDetails, value: string) {
+    onUpdateCreator("rateCard", {
+      ...creatorForm.rateCard,
+      [field]: value,
+    });
+  }
+
   return (
     <div className="stacked-flow">
       <label className="upload-pill rate-upload-card">
@@ -1628,6 +1672,54 @@ function RatesFields({
       <p className="muted-note">
         Upload your complete current rate card. We keep the original file for review.
       </p>
+      {rateCardName && (
+        <div className="rate-review-card">
+          <div>
+            <p className="field-label">Rate card review</p>
+            <span>
+              Confirm the main rates we should index for admin search. Keep blank if a line does not apply.
+            </span>
+          </div>
+          <div className="rate-review-grid">
+            <FormField
+              label="Currency"
+              onChange={(value) => updateRateCard("currency", value)}
+              placeholder="AED"
+              value={creatorForm.rateCard.currency}
+            />
+            <FormField
+              label="Story"
+              onChange={(value) => updateRateCard("instagramStory", value)}
+              placeholder="e.g. 1,500"
+              value={creatorForm.rateCard.instagramStory}
+            />
+            <FormField
+              label="Reel"
+              onChange={(value) => updateRateCard("instagramReel", value)}
+              placeholder="e.g. 3,500"
+              value={creatorForm.rateCard.instagramReel}
+            />
+            <FormField
+              label="Post"
+              onChange={(value) => updateRateCard("instagramPost", value)}
+              placeholder="e.g. 2,500"
+              value={creatorForm.rateCard.instagramPost}
+            />
+            <FormField
+              label="Package"
+              onChange={(value) => updateRateCard("packageRate", value)}
+              placeholder="e.g. 7,500"
+              value={creatorForm.rateCard.packageRate}
+            />
+          </div>
+          <TextAreaField
+            label="Rate notes"
+            onChange={(value) => updateRateCard("notes", value)}
+            placeholder="Usage rights, bundles, travel fees, or anything visible on the card."
+            value={creatorForm.rateCard.notes}
+          />
+        </div>
+      )}
     </div>
   );
 }
