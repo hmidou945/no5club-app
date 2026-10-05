@@ -1,9 +1,15 @@
 alter table public.creator_applications
-add column if not exists profile_photo_path text;
+add column if not exists profile_photo_path text,
+add column if not exists status text default 'new',
+add column if not exists internal_notes text;
 
 alter table public.creator_applications
 add column if not exists rate_card_path text,
 add column if not exists insight_file_paths text[];
+
+alter table public.business_requests
+add column if not exists status text default 'new',
+add column if not exists internal_notes text;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -68,3 +74,19 @@ using (
   bucket_id = 'creator-uploads'
   and public.is_admin()
 );
+
+drop policy if exists "Allow admins to update creator applications" on public.creator_applications;
+create policy "Allow admins to update creator applications"
+on public.creator_applications
+for update
+to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+drop policy if exists "Allow admins to update business requests" on public.business_requests;
+create policy "Allow admins to update business requests"
+on public.business_requests
+for update
+to authenticated
+using (public.is_admin())
+with check (public.is_admin());

@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent, ReactNode } from "react";
+import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
 import { useMemo, useState } from "react";
 
 const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
@@ -36,6 +36,7 @@ type CreatorApplication = {
   rate_card_path?: string | null;
   rate_card_url?: string;
   status: string | null;
+  internal_notes?: string | null;
 };
 
 type BusinessRequest = {
@@ -50,6 +51,7 @@ type BusinessRequest = {
   budget: string | null;
   notes: string | null;
   status: string | null;
+  internal_notes?: string | null;
 };
 
 type DashboardData = {
@@ -58,8 +60,10 @@ type DashboardData = {
 };
 
 type ActiveView = "creators" | "businesses";
+type SortMode = "newest" | "oldest" | "followers";
 
-const statusFilters = ["all", "new", "reviewed", "shortlisted", "contacted"] as const;
+const statusOptions = ["new", "reviewed", "shortlisted", "contacted", "accepted", "rejected"] as const;
+const statusFilters = ["all", ...statusOptions] as const;
 
 export function AdminClient() {
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
@@ -70,22 +74,33 @@ export function AdminClient() {
   const [activeView, setActiveView] = useState<ActiveView>("creators");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilters)[number]>("all");
+  const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [selectedCreatorId, setSelectedCreatorId] = useState<string | null>(null);
+  const [selectedBusinessId, setSelectedBusinessId] = useState<string | null>(null);
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [savingKey, setSavingKey] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const filteredCreators = useMemo(
-    () => filterCreators(data.creators, query, statusFilter),
-    [data.creators, query, statusFilter],
+    () => sortCreators(filterCreators(data.creators, query, statusFilter), sortMode),
+    [data.creators, query, statusFilter, sortMode],
   );
   const filteredBusinesses = useMemo(
-    () => filterBusinesses(data.businesses, query, statusFilter),
-    [data.businesses, query, statusFilter],
+    () => sortBusinesses(filterBusinesses(data.businesses, query, statusFilter), sortMode),
+    [data.businesses, query, statusFilter, sortMode],
   );
   const selectedCreator = useMemo(
     () => filteredCreators.find((creator) => creator.id === selectedCreatorId) ?? filteredCreators[0] ?? null,
     [filteredCreators, selectedCreatorId],
+  );
+  const selectedBusiness = useMemo(
+    () =>
+      filteredBusinesses.find((business) => business.id === selectedBusinessId) ??
+      filteredBusinesses[0] ??
+      null,
+    [filteredBusinesses, selectedBusinessId],
   );
   const stats = useMemo(() => {
     const creators = data.creators.length;
@@ -147,6 +162,50 @@ export function AdminClient() {
       console.error(refreshError);
       setError("Impossible de charger les formulaires soumis.");
       setStatus("error");
+    }
+  }
+
+  async function updateCreator(id: string, patch: Partial<Pick<CreatorApplication, "status" | "internal_notes">>) {
+    if (!session) return;
+    const key = `creator-${id}`;
+    setSavingKey(key);
+    setError("");
+
+    try {
+      await updateSupabaseRow("creator_applications", id, session.access_token, patch);
+      setData((current) => ({
+        ...current,
+        creators: current.creators.map((creator) =>
+          creator.id === id ? { ...creator, ...patch } : creator,
+        ),
+      }));
+    } catch (updateError) {
+      console.error(updateError);
+      setError("Impossible de mettre a jour cette candidature.");
+    } finally {
+      setSavingKey("");
+    }
+  }
+
+  async function updateBusiness(id: string, patch: Partial<Pick<BusinessRequest, "status" | "internal_notes">>) {
+    if (!session) return;
+    const key = `business-${id}`;
+    setSavingKey(key);
+    setError("");
+
+    try {
+      await updateSupabaseRow("business_requests", id, session.access_token, patch);
+      setData((current) => ({
+        ...current,
+        businesses: current.businesses.map((business) =>
+          business.id === id ? { ...business, ...patch } : business,
+        ),
+      }));
+    } catch (updateError) {
+      console.error(updateError);
+      setError("Impossible de mettre a jour cette demande business.");
+    } finally {
+      setSavingKey("");
     }
   }
 
@@ -296,7 +355,10 @@ export function AdminClient() {
             </button>
             <button
               className={activeView === "businesses" ? "admin-tab active" : "admin-tab"}
-              onClick={() => setActiveView("businesses")}
+              onClick={() => {
+                setActiveView("businesses");
+                setSortMode((current) => (current === "followers" ? "newest" : current));
+              }}
             >
               Businesses
             </button>
@@ -316,7 +378,7 @@ export function AdminClient() {
         </div>
 
         <section className="mt-4 border border-[#e8e3da] bg-white p-4">
-          <div className="grid grid-cols-[minmax(260px,1fr)_220px] gap-3 max-[720px]:grid-cols-1">
+          <div className="grid grid-cols-[minmax(260px,1fr)_220px_220px] gap-3 max-[900px]:grid-cols-1">
             <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
               Search
               <input
@@ -343,6 +405,18 @@ export function AdminClient() {
                 ))}
               </select>
             </label>
+            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+              Sort
+              <select
+                className="field-control rounded-none bg-white"
+                onChange={(event) => setSortMode(event.target.value as SortMode)}
+                value={sortMode}
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                {activeView === "creators" && <option value="followers">Highest followers</option>}
+              </select>
+            </label>
           </div>
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
             {activeCount} result{activeCount === 1 ? "" : "s"}
@@ -353,11 +427,23 @@ export function AdminClient() {
           {activeView === "creators" ? (
             <CreatorWorkspace
               creators={filteredCreators}
+              noteDrafts={noteDrafts}
               onSelectCreator={setSelectedCreatorId}
+              onUpdateCreator={updateCreator}
+              savingKey={savingKey}
               selectedCreator={selectedCreator}
+              setNoteDrafts={setNoteDrafts}
             />
           ) : (
-            <BusinessTable businesses={filteredBusinesses} />
+            <BusinessWorkspace
+              businesses={filteredBusinesses}
+              noteDrafts={noteDrafts}
+              onSelectBusiness={setSelectedBusinessId}
+              onUpdateBusiness={updateBusiness}
+              savingKey={savingKey}
+              selectedBusiness={selectedBusiness}
+              setNoteDrafts={setNoteDrafts}
+            />
           )}
         </section>
       </section>
@@ -453,6 +539,29 @@ async function fetchSupabase<T>(table: string, accessToken: string): Promise<T[]
   return response.json();
 }
 
+async function updateSupabaseRow(
+  table: "creator_applications" | "business_requests",
+  id: string,
+  accessToken: string,
+  payload: Record<string, unknown>,
+) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const message = await response.text();
+    throw new Error(`Update failed: ${response.status} ${message}`);
+  }
+}
+
 async function createSignedStorageUrl(bucket: string, path: string, accessToken: string) {
   const encodedPath = path.split("/").map(encodeURIComponent).join("/");
   const response = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${bucket}/${encodedPath}`, {
@@ -498,6 +607,7 @@ function filterCreators(
       creator.phone,
       creator.location,
       creator.nationality,
+      creator.internal_notes,
       ...(creator.creator_types ?? []),
       ...(creator.interests ?? []),
       ...(creator.platforms ?? []),
@@ -529,6 +639,7 @@ function filterBusinesses(
       business.phone,
       business.budget,
       business.notes,
+      business.internal_notes,
       ...(business.category ?? []),
       ...(business.needs ?? []),
     ]
@@ -536,6 +647,27 @@ function filterBusinesses(
       .join(" ")
       .toLowerCase()
       .includes(normalizedQuery);
+  });
+}
+
+function sortCreators(creators: CreatorApplication[], sortMode: SortMode) {
+  return [...creators].sort((first, second) => {
+    if (sortMode === "oldest") {
+      return new Date(first.created_at).getTime() - new Date(second.created_at).getTime();
+    }
+    if (sortMode === "followers") {
+      return parseAudienceNumber(second.followers?.instagram) - parseAudienceNumber(first.followers?.instagram);
+    }
+    return new Date(second.created_at).getTime() - new Date(first.created_at).getTime();
+  });
+}
+
+function sortBusinesses(businesses: BusinessRequest[], sortMode: SortMode) {
+  return [...businesses].sort((first, second) => {
+    if (sortMode === "oldest") {
+      return new Date(first.created_at).getTime() - new Date(second.created_at).getTime();
+    }
+    return new Date(second.created_at).getTime() - new Date(first.created_at).getTime();
   });
 }
 
@@ -553,9 +685,21 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           "Platforms",
           "Followers",
           "Status",
+          "Internal notes",
           "Submitted",
         ]
-      : ["Company", "Contact", "Email", "Phone", "Category", "Needs", "Budget", "Status", "Submitted"];
+      : [
+          "Company",
+          "Contact",
+          "Email",
+          "Phone",
+          "Category",
+          "Needs",
+          "Budget",
+          "Status",
+          "Internal notes",
+          "Submitted",
+        ];
   const body =
     view === "creators"
       ? (rows as CreatorApplication[]).map((creator) => [
@@ -569,6 +713,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           formatListForCsv(creator.platforms),
           creator.followers?.instagram ?? "",
           creator.status ?? "new",
+          creator.internal_notes ?? "",
           creator.created_at,
         ])
       : (rows as BusinessRequest[]).map((business) => [
@@ -580,6 +725,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           formatListForCsv(business.needs),
           business.budget ?? "",
           business.status ?? "new",
+          business.internal_notes ?? "",
           business.created_at,
         ]);
   const csv = [headers, ...body].map((row) => row.map(escapeCsvCell).join(",")).join("\n");
@@ -595,12 +741,23 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
 
 function CreatorWorkspace({
   creators,
+  noteDrafts,
   onSelectCreator,
+  onUpdateCreator,
+  savingKey,
   selectedCreator,
+  setNoteDrafts,
 }: {
   creators: CreatorApplication[];
+  noteDrafts: Record<string, string>;
   onSelectCreator: (id: string) => void;
+  onUpdateCreator: (
+    id: string,
+    patch: Partial<Pick<CreatorApplication, "status" | "internal_notes">>,
+  ) => Promise<void>;
+  savingKey: string;
   selectedCreator: CreatorApplication | null;
+  setNoteDrafts: Dispatch<SetStateAction<Record<string, string>>>;
 }) {
   if (creators.length === 0) {
     return <EmptyState label="No creator applications yet." />;
@@ -645,12 +802,38 @@ function CreatorWorkspace({
         })}
       </div>
 
-      {selectedCreator && <CreatorDetail creator={selectedCreator} />}
+      {selectedCreator && (
+        <CreatorDetail
+          creator={selectedCreator}
+          noteDrafts={noteDrafts}
+          onUpdateCreator={onUpdateCreator}
+          savingKey={savingKey}
+          setNoteDrafts={setNoteDrafts}
+        />
+      )}
     </div>
   );
 }
 
-function CreatorDetail({ creator }: { creator: CreatorApplication }) {
+function CreatorDetail({
+  creator,
+  noteDrafts,
+  onUpdateCreator,
+  savingKey,
+  setNoteDrafts,
+}: {
+  creator: CreatorApplication;
+  noteDrafts: Record<string, string>;
+  onUpdateCreator: (
+    id: string,
+    patch: Partial<Pick<CreatorApplication, "status" | "internal_notes">>,
+  ) => Promise<void>;
+  savingKey: string;
+  setNoteDrafts: Dispatch<SetStateAction<Record<string, string>>>;
+}) {
+  const noteValue = noteDrafts[creator.id] ?? creator.internal_notes ?? "";
+  const isSaving = savingKey === `creator-${creator.id}`;
+
   return (
     <article className="border border-[#e8e3da] bg-white">
       <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-6 border-b border-[#e8e3da] p-6 max-[760px]:grid-cols-1">
@@ -671,6 +854,21 @@ function CreatorDetail({ creator }: { creator: CreatorApplication }) {
           <div className="mt-4">
             <Status label={creator.status || "new"} />
           </div>
+          <label className="mt-4 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+            Status
+            <select
+              className="field-control rounded-none bg-white"
+              disabled={isSaving}
+              onChange={(event) => onUpdateCreator(creator.id, { status: event.target.value })}
+              value={creator.status ?? "new"}
+            >
+              {statusOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <div>
@@ -713,6 +911,27 @@ function CreatorDetail({ creator }: { creator: CreatorApplication }) {
         <DetailSection title="Collaboration preferences">
           <TagList values={creator.collaboration_types} />
         </DetailSection>
+      </div>
+      <div className="border-t border-[#e8e3da] p-6">
+        <label className="grid gap-3 text-xs font-bold uppercase tracking-[0.18em] text-[#8a8171]">
+          Internal notes
+          <textarea
+            className="min-h-32 border border-[#d8d2c7] bg-white p-4 text-sm font-normal normal-case tracking-normal text-[#121212] outline-none"
+            onChange={(event) =>
+              setNoteDrafts((current) => ({ ...current, [creator.id]: event.target.value }))
+            }
+            placeholder="Add private notes for the team..."
+            value={noteValue}
+          />
+        </label>
+        <button
+          className="mt-4 h-11 bg-[#121212] px-5 text-sm font-semibold text-white disabled:opacity-50"
+          disabled={isSaving}
+          onClick={() => onUpdateCreator(creator.id, { internal_notes: noteValue })}
+          type="button"
+        >
+          {isSaving ? "Saving..." : "Save notes"}
+        </button>
       </div>
     </article>
   );
@@ -798,47 +1017,176 @@ function TagList({ values }: { values: string[] | null }) {
   );
 }
 
-function BusinessTable({ businesses }: { businesses: BusinessRequest[] }) {
+function BusinessWorkspace({
+  businesses,
+  noteDrafts,
+  onSelectBusiness,
+  onUpdateBusiness,
+  savingKey,
+  selectedBusiness,
+  setNoteDrafts,
+}: {
+  businesses: BusinessRequest[];
+  noteDrafts: Record<string, string>;
+  onSelectBusiness: (id: string) => void;
+  onUpdateBusiness: (
+    id: string,
+    patch: Partial<Pick<BusinessRequest, "status" | "internal_notes">>,
+  ) => Promise<void>;
+  savingKey: string;
+  selectedBusiness: BusinessRequest | null;
+  setNoteDrafts: Dispatch<SetStateAction<Record<string, string>>>;
+}) {
   if (businesses.length === 0) {
     return <EmptyState label="No business requests yet." />;
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[900px] border-collapse text-sm">
-        <thead className="text-left text-[#6f6f6f]">
-          <tr>
-            <th className="px-5 py-4 font-semibold">Business</th>
-            <th className="px-5 py-4 font-semibold">Contact</th>
-            <th className="px-5 py-4 font-semibold">Category</th>
-            <th className="px-5 py-4 font-semibold">Needs</th>
-            <th className="px-5 py-4 font-semibold">Budget</th>
-            <th className="px-5 py-4 font-semibold">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {businesses.map((business) => (
-            <tr className="border-t border-[#e8e3da]" key={business.id}>
-              <td className="px-5 py-5 align-top">
-                <p className="font-semibold">{business.company_name || "Unnamed"}</p>
-                <p className="mt-2 text-xs text-[#8a8a8a]">{formatDate(business.created_at)}</p>
-              </td>
-              <td className="px-5 py-5 align-top">
-                <p>{business.contact_name || "-"}</p>
-                <p className="mt-1 text-[#6f6f6f]">{business.email || "-"}</p>
-                <p className="mt-1 text-[#6f6f6f]">{business.phone || "-"}</p>
-              </td>
-              <td className="px-5 py-5 align-top">{formatList(business.category)}</td>
-              <td className="px-5 py-5 align-top">{formatList(business.needs)}</td>
-              <td className="px-5 py-5 align-top">{business.budget || "-"}</td>
-              <td className="px-5 py-5 align-top">
+    <div className="grid grid-cols-[420px_minmax(0,1fr)] gap-4 max-[1080px]:grid-cols-1">
+      <div className="grid content-start gap-3">
+        {businesses.map((business) => {
+          const isSelected = selectedBusiness?.id === business.id;
+
+          return (
+            <button
+              className={[
+                "border bg-white p-4 text-left transition",
+                isSelected ? "border-[#121212]" : "border-[#e8e3da] hover:border-[#b9a66d]",
+              ].join(" ")}
+              key={business.id}
+              onClick={() => onSelectBusiness(business.id)}
+              type="button"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{business.company_name || "Unnamed"}</p>
+                  <p className="mt-1 truncate text-sm text-[#6f6f6f]">
+                    {business.contact_name || business.email || "-"}
+                  </p>
+                  <p className="mt-2 text-xs text-[#8a8a8a]">{formatDate(business.created_at)}</p>
+                </div>
                 <Status label={business.status || "new"} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2 text-xs">
+                <MiniMetric label="Category" value={formatList(business.category)} />
+                <MiniMetric label="Needs" value={formatList(business.needs)} />
+                <MiniMetric label="Budget" value={business.budget || "-"} />
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {selectedBusiness && (
+        <BusinessDetail
+          business={selectedBusiness}
+          noteDrafts={noteDrafts}
+          onUpdateBusiness={onUpdateBusiness}
+          savingKey={savingKey}
+          setNoteDrafts={setNoteDrafts}
+        />
+      )}
     </div>
+  );
+}
+
+function BusinessDetail({
+  business,
+  noteDrafts,
+  onUpdateBusiness,
+  savingKey,
+  setNoteDrafts,
+}: {
+  business: BusinessRequest;
+  noteDrafts: Record<string, string>;
+  onUpdateBusiness: (
+    id: string,
+    patch: Partial<Pick<BusinessRequest, "status" | "internal_notes">>,
+  ) => Promise<void>;
+  savingKey: string;
+  setNoteDrafts: Dispatch<SetStateAction<Record<string, string>>>;
+}) {
+  const noteValue = noteDrafts[business.id] ?? business.internal_notes ?? "";
+  const isSaving = savingKey === `business-${business.id}`;
+
+  return (
+    <article className="border border-[#e8e3da] bg-white">
+      <div className="border-b border-[#e8e3da] p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
+              Business request
+            </p>
+            <h2 className="mt-3 text-4xl font-semibold tracking-[-0.04em] max-[620px]:text-3xl">
+              {business.company_name || "Unnamed"}
+            </h2>
+            <p className="mt-3 text-sm text-[#6f6f6f]">Submitted {formatDate(business.created_at)}</p>
+          </div>
+          <div className="min-w-[190px]">
+            <Status label={business.status || "new"} />
+            <label className="mt-4 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+              Status
+              <select
+                className="field-control rounded-none bg-white"
+                disabled={isSaving}
+                onChange={(event) => onUpdateBusiness(business.id, { status: event.target.value })}
+                value={business.status ?? "new"}
+              >
+                {statusOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div className="mt-6 grid grid-cols-3 gap-3 text-sm max-[900px]:grid-cols-1">
+          <DetailField label="Contact" value={business.contact_name || "-"} />
+          <DetailField label="Email" value={business.email || "-"} />
+          <DetailField label="Phone" value={business.phone || "-"} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-0 border-b border-[#e8e3da] max-[980px]:grid-cols-1">
+        <DetailSection title="Category">
+          <TagList values={business.category} />
+        </DetailSection>
+        <DetailSection title="Needs">
+          <TagList values={business.needs} />
+        </DetailSection>
+        <DetailSection title="Budget">
+          <p>{business.budget || "-"}</p>
+        </DetailSection>
+      </div>
+
+      <DetailSection title="Campaign notes">
+        <p className="whitespace-pre-wrap text-[#6f6f6f]">{business.notes || "-"}</p>
+      </DetailSection>
+
+      <div className="border-t border-[#e8e3da] p-6">
+        <label className="grid gap-3 text-xs font-bold uppercase tracking-[0.18em] text-[#8a8171]">
+          Internal notes
+          <textarea
+            className="min-h-32 border border-[#d8d2c7] bg-white p-4 text-sm font-normal normal-case tracking-normal text-[#121212] outline-none"
+            onChange={(event) =>
+              setNoteDrafts((current) => ({ ...current, [business.id]: event.target.value }))
+            }
+            placeholder="Add private notes for the team..."
+            value={noteValue}
+          />
+        </label>
+        <button
+          className="mt-4 h-11 bg-[#121212] px-5 text-sm font-semibold text-white disabled:opacity-50"
+          disabled={isSaving}
+          onClick={() => onUpdateBusiness(business.id, { internal_notes: noteValue })}
+          type="button"
+        >
+          {isSaving ? "Saving..." : "Save notes"}
+        </button>
+      </div>
+    </article>
   );
 }
 
@@ -877,6 +1225,16 @@ function escapeCsvCell(value: string) {
 
 function getCreatorName(creator: CreatorApplication) {
   return [creator.first_name, creator.last_name].filter(Boolean).join(" ") || "Unnamed";
+}
+
+function parseAudienceNumber(value?: string) {
+  if (!value) return 0;
+  const normalized = value.trim().toLowerCase().replace(/,/g, ".");
+  const number = parseFloat(normalized.replace(/[^0-9.]/g, ""));
+  if (Number.isNaN(number)) return 0;
+  if (normalized.includes("m")) return number * 1_000_000;
+  if (normalized.includes("k")) return number * 1_000;
+  return number;
 }
 
 function formatDate(value: string) {
