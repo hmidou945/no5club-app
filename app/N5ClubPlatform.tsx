@@ -25,8 +25,11 @@ type BusinessForm = {
   companyName: string;
   contactName: string;
   email: string;
+  phoneCountryCode: string;
   phone: string;
+  companyLocation: string;
   budget: string;
+  timeline: string;
   notes: string;
 };
 
@@ -118,6 +121,38 @@ const creatorSteps = [
 
 const businessCategories = ["Clinic", "Wellness", "Pilates", "Fitness", "Beauty", "Hospitality", "Other"];
 const businessNeeds = ["Influencers", "Models", "UGC Creators", "Content Creators"];
+const businessSteps = [
+  {
+    eyebrow: "1 / 5",
+    title: "What type of business are you?",
+    helper: "Select all that apply.",
+    kind: "category",
+  },
+  {
+    eyebrow: "2 / 5",
+    title: "What are you looking for?",
+    helper: "Select the talent you need.",
+    kind: "needs",
+  },
+  {
+    eyebrow: "3 / 5",
+    title: "Tell us about the project",
+    helper: "A few details help us match you faster.",
+    kind: "project",
+  },
+  {
+    eyebrow: "4 / 5",
+    title: "Who should we contact?",
+    helper: "We'll use these details for follow-up only.",
+    kind: "contact",
+  },
+  {
+    eyebrow: "5 / 5",
+    title: "Anything else we should know?",
+    helper: "Optional, but useful for briefing creators.",
+    kind: "notes",
+  },
+] as const;
 const countryOptions = [
   ["af", "Afghanistan", "+93"], ["al", "Albania", "+355"], ["dz", "Algeria", "+213"],
   ["ad", "Andorra", "+376"], ["ao", "Angola", "+244"], ["ag", "Antigua and Barbuda", "+1"],
@@ -192,6 +227,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud
 export function N5ClubPlatform() {
   const [path, setPath] = useState<Path>("entry");
   const [creatorStep, setCreatorStep] = useState(0);
+  const [businessStep, setBusinessStep] = useState(0);
   const [creatorSelections, setCreatorSelections] = useState<Record<number, string[]>>(() =>
     Object.fromEntries(
       creatorSteps.map((step, index) => [index, "selected" in step ? [...step.selected] : []]),
@@ -230,12 +266,16 @@ export function N5ClubPlatform() {
     companyName: "",
     contactName: "",
     email: "",
+    phoneCountryCode: "+971",
     phone: "",
+    companyLocation: "",
     budget: "",
+    timeline: "",
     notes: "",
   });
 
   const currentStep = creatorSteps[creatorStep];
+  const currentBusinessStep = businessSteps[businessStep];
   const isCreator = path === "creator";
 
   useEffect(() => {
@@ -251,11 +291,11 @@ export function N5ClubPlatform() {
   }, [profilePhotoFile]);
 
   const headerLabel = useMemo(() => {
-    if (path === "business") return "BUSINESS";
+    if (path === "business") return currentBusinessStep.eyebrow;
     if (path === "done") return "DONE";
     if (isCreator) return currentStep.eyebrow;
     return "";
-  }, [currentStep.eyebrow, isCreator, path]);
+  }, [currentBusinessStep.eyebrow, currentStep.eyebrow, isCreator, path]);
 
   async function advanceCreator() {
     const error = getCreatorStepError();
@@ -277,9 +317,14 @@ export function N5ClubPlatform() {
       setCreatorStep((step) => step - 1);
       return;
     }
+    if (path === "business" && businessStep > 0) {
+      setBusinessStep((step) => step - 1);
+      return;
+    }
     if (path !== "entry") {
       setPath("entry");
       setCreatorStep(0);
+      setBusinessStep(0);
     }
   }
 
@@ -294,7 +339,23 @@ export function N5ClubPlatform() {
   }
 
   function updateBusinessField<K extends keyof BusinessForm>(field: K, value: BusinessForm[K]) {
+    setStepError("");
     setBusinessForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function advanceBusiness() {
+    const error = getBusinessStepError();
+    if (error) {
+      setStepError(error);
+      return;
+    }
+    setStepError("");
+
+    if (businessStep >= businessSteps.length - 1) {
+      void submitBusinessRequest();
+      return;
+    }
+    setBusinessStep((step) => step + 1);
   }
 
   async function submitCreatorApplication() {
@@ -406,15 +467,21 @@ export function N5ClubPlatform() {
   async function submitBusinessRequest() {
     setSubmitState("submitting");
     try {
+      const structuredNotes = [
+        businessForm.companyLocation ? `Location: ${businessForm.companyLocation}` : "",
+        businessForm.timeline ? `Timeline: ${businessForm.timeline}` : "",
+        businessForm.notes ? `Notes: ${businessForm.notes}` : "",
+      ].filter(Boolean).join("\n");
+
       await insertSupabaseRow("business_requests", {
         company_name: businessForm.companyName,
         contact_name: businessForm.contactName,
         email: businessForm.email,
-        phone: businessForm.phone,
+        phone: `${businessForm.phoneCountryCode} ${businessForm.phone}`.trim(),
         category: businessCategoriesSelected,
         needs: businessNeedsSelected,
         budget: businessForm.budget,
-        notes: businessForm.notes,
+        notes: structuredNotes,
       });
       setSubmitState("idle");
       setPath("done");
@@ -424,11 +491,36 @@ export function N5ClubPlatform() {
     }
   }
 
+  function getBusinessStepError() {
+    const step = businessSteps[businessStep];
+
+    if (step.kind === "category" && businessCategoriesSelected.length === 0) {
+      return "Please select at least one business category.";
+    }
+    if (step.kind === "needs" && businessNeedsSelected.length === 0) {
+      return "Please select at least one talent need.";
+    }
+    if (step.kind === "project") {
+      if (!businessForm.companyName.trim()) return "Please enter your company name.";
+      if (!businessForm.companyLocation.trim()) return "Please enter your business location.";
+      if (!businessForm.budget.trim()) return "Please enter an estimated budget.";
+    }
+    if (step.kind === "contact") {
+      if (!businessForm.contactName.trim()) return "Please enter a contact name.";
+      if (!businessForm.email.trim() || !businessForm.email.includes("@")) {
+        return "Please enter a valid email address.";
+      }
+      if (!businessForm.phone.trim()) return "Please enter a phone number.";
+    }
+
+    return "";
+  }
+
   return (
     <main className={path === "entry" ? "platform-shell entry-mode" : "platform-shell"}>
       <div className="desktop-platform-layout">
         <aside className="desktop-brand-panel" aria-label="Nº5 CLUB platform overview">
-          {path === "entry" ? <DesktopHomePanel /> : <DesktopFlowPanel />}
+          {path === "entry" ? <DesktopHomePanel /> : <DesktopFlowPanel path={path} />}
         </aside>
 
         <section className="phone-stage" aria-label="Nº5 CLUB member platform preview">
@@ -492,15 +584,21 @@ export function N5ClubPlatform() {
                 <BusinessScreen
                   categoriesSelected={businessCategoriesSelected}
                   businessForm={businessForm}
+                  currentStepIndex={businessStep}
                   needsSelected={businessNeedsSelected}
-                  onContinue={submitBusinessRequest}
+                  onBack={goBack}
+                  onContinue={advanceBusiness}
                   onUpdateBusiness={updateBusinessField}
-                  onToggleCategory={(option) =>
-                    setBusinessCategoriesSelected((current) => toggleListSelection(current, option))
-                  }
-                  onToggleNeed={(option) =>
-                    setBusinessNeedsSelected((current) => toggleListSelection(current, option))
-                  }
+                  onToggleCategory={(option) => {
+                    setStepError("");
+                    setBusinessCategoriesSelected((current) => toggleListSelection(current, option));
+                  }}
+                  onToggleNeed={(option) => {
+                    setStepError("");
+                    setBusinessNeedsSelected((current) => toggleListSelection(current, option));
+                  }}
+                  step={currentBusinessStep}
+                  stepError={stepError}
                   submitState={submitState}
                 />
               )}
@@ -551,19 +649,25 @@ function DesktopHomePanel() {
   );
 }
 
-function DesktopFlowPanel() {
+function DesktopFlowPanel({ path }: { path: Path }) {
+  const items = path === "business"
+    ? ["Category", "Talent", "Project", "Contact", "Submit"]
+    : ["Type", "Interests", "Location", "Socials", "Profile", "Insights", "Rate Card", "Submit"];
+
   return (
     <>
       <Logo />
       <div>
-        <p className="desktop-kicker">Member Platform</p>
-        <h1>Nº5 CLUB</h1>
+        <p className="desktop-kicker">{path === "business" ? "Business Request" : "Member Platform"}</p>
+        <h1>{path === "business" ? "WORK WITH N°5 CLUB" : "Nº5 CLUB"}</h1>
         <p className="desktop-brand-copy">
-          Creator onboarding, business requests, and internal talent data in one controlled flow.
+          {path === "business"
+            ? "Share your campaign needs and we'll connect you with curated creators."
+            : "Creator onboarding, business requests, and internal talent data in one controlled flow."}
         </p>
       </div>
       <div className="desktop-flow-list" aria-label="Platform modules">
-        {["Type", "Interests", "Location", "Socials", "Profile", "Insights", "Rate Card", "Submit"].map((item, index) => (
+        {items.map((item, index) => (
           <span className="desktop-flow-item" key={item}>
             <em>{String(index + 1).padStart(2, "0")}</em>
             {item}
@@ -950,93 +1054,148 @@ function CreatorStepScreen({
 function BusinessScreen({
   businessForm,
   categoriesSelected,
+  currentStepIndex,
   needsSelected,
+  onBack,
   onContinue,
   onUpdateBusiness,
   onToggleCategory,
   onToggleNeed,
+  step,
+  stepError,
   submitState,
 }: {
   businessForm: BusinessForm;
   categoriesSelected: readonly string[];
+  currentStepIndex: number;
   needsSelected: readonly string[];
+  onBack: () => void;
   onContinue: () => void | Promise<void>;
   onUpdateBusiness: <K extends keyof BusinessForm>(field: K, value: BusinessForm[K]) => void;
   onToggleCategory: (option: string) => void;
   onToggleNeed: (option: string) => void;
+  step: (typeof businessSteps)[number];
+  stepError: string;
   submitState: SubmitState;
 }) {
+  const isLastStep = currentStepIndex === businessSteps.length - 1;
+
   return (
     <section className="flow-screen">
       <div className="flow-copy">
-        <h1>Tell us about your business</h1>
-        <p>Select your category.</p>
+        <h1>{step.title}</h1>
+        {step.helper && <p>{step.helper}</p>}
       </div>
-      <ChipGroup
-        onToggle={onToggleCategory}
-        options={businessCategories}
-        selected={categoriesSelected}
-      />
-      <div className="stacked-flow">
-        <FormField
-          label="Company"
-          onChange={(value) => onUpdateBusiness("companyName", value)}
-          placeholder="Company name"
-          value={businessForm.companyName}
+
+      {step.kind === "category" && (
+        <ChipGroup
+          onToggle={onToggleCategory}
+          options={businessCategories}
+          selected={categoriesSelected}
         />
-        <FormField
-          label="Contact"
-          onChange={(value) => onUpdateBusiness("contactName", value)}
-          placeholder="Your name"
-          value={businessForm.contactName}
-        />
-        <FormField
-          label="Email"
-          onChange={(value) => onUpdateBusiness("email", value)}
-          placeholder="you@company.com"
-          type="email"
-          value={businessForm.email}
-        />
-        <FormField
-          label="Phone"
-          onChange={(value) => onUpdateBusiness("phone", value)}
-          placeholder="+971..."
-          type="tel"
-          value={businessForm.phone}
-        />
-      </div>
-      <div className="business-needs">
-        <p className="field-label">What are you looking for?</p>
-        <div className="pill-grid">
-          {businessNeeds.map((need) => (
-            <button
-              className={needsSelected.includes(need) ? "wide-pill selected" : "wide-pill"}
-              key={need}
-              onClick={() => onToggleNeed(need)}
-              type="button"
-            >
-              {need}
-            </button>
-          ))}
+      )}
+
+      {step.kind === "needs" && (
+        <div className="business-needs">
+          <div className="pill-grid">
+            {businessNeeds.map((need) => (
+              <button
+                className={needsSelected.includes(need) ? "wide-pill selected" : "wide-pill"}
+                key={need}
+                onClick={() => onToggleNeed(need)}
+                type="button"
+              >
+                {need}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-      <FormField
-        label="Budget"
-        onChange={(value) => onUpdateBusiness("budget", value)}
-        placeholder="AED..."
-        value={businessForm.budget}
-      />
-      <FormField
-        label="Notes"
-        onChange={(value) => onUpdateBusiness("notes", value)}
-        placeholder="Campaign details"
-        value={businessForm.notes}
-      />
+      )}
+
+      {step.kind === "project" && (
+        <div className="stacked-flow">
+          <FormField
+            label="Company"
+            onChange={(value) => onUpdateBusiness("companyName", value)}
+            placeholder="Company name"
+            value={businessForm.companyName}
+          />
+          <FormField
+            label="Location"
+            onChange={(value) => onUpdateBusiness("companyLocation", value)}
+            placeholder="Dubai, Abu Dhabi..."
+            value={businessForm.companyLocation}
+          />
+          <FormField
+            label="Budget"
+            onChange={(value) => onUpdateBusiness("budget", value)}
+            placeholder="AED..."
+            value={businessForm.budget}
+          />
+          <FormField
+            label="Timeline"
+            onChange={(value) => onUpdateBusiness("timeline", value)}
+            placeholder="ASAP, next month, campaign date..."
+            value={businessForm.timeline}
+          />
+        </div>
+      )}
+
+      {step.kind === "contact" && (
+        <div className="stacked-flow">
+          <FormField
+            label="Contact"
+            onChange={(value) => onUpdateBusiness("contactName", value)}
+            placeholder="Your name"
+            value={businessForm.contactName}
+          />
+          <FormField
+            label="Email"
+            onChange={(value) => onUpdateBusiness("email", value)}
+            placeholder="you@company.com"
+            type="email"
+            value={businessForm.email}
+          />
+          <PhoneField
+            countryCode={businessForm.phoneCountryCode}
+            onCountryCodeChange={(value) => onUpdateBusiness("phoneCountryCode", value)}
+            onPhoneChange={(value) => onUpdateBusiness("phone", value)}
+            phone={businessForm.phone}
+          />
+        </div>
+      )}
+
+      {step.kind === "notes" && (
+        <div className="stacked-flow">
+          <TextAreaField
+            label="Campaign details"
+            onChange={(value) => onUpdateBusiness("notes", value)}
+            placeholder="Tell us about the creators, deliverables, audience or campaign goals you have in mind."
+            value={businessForm.notes}
+          />
+          <div className="review-card">
+            <p className="field-label">Request summary</p>
+            <span>{formatListForDisplay(categoriesSelected)}</span>
+            <span>{formatListForDisplay(needsSelected)}</span>
+            <span>{businessForm.companyName || "Company name missing"}</span>
+            <span>{businessForm.budget || "Budget missing"}</span>
+          </div>
+        </div>
+      )}
+
+      {stepError && <p className="submit-error">{stepError}</p>}
       {submitState === "error" && (
         <p className="submit-error">Submission failed. Please try again.</p>
       )}
       <div className="flow-footer">
-        <span />
+        <button
+          className="back-action"
+          disabled={currentStepIndex === 0 || submitState === "submitting"}
+          onClick={onBack}
+          type="button"
+        >
+          Back
+        </button>
         <button
           aria-label="Submit business request"
           className="arrow-action"
@@ -1044,7 +1203,7 @@ function BusinessScreen({
           onClick={onContinue}
           type="button"
         >
-          {submitState === "submitting" ? "..." : "Submit →"}
+          {submitState === "submitting" ? "..." : isLastStep ? "Submit →" : "→"}
         </button>
       </div>
     </section>
@@ -1116,6 +1275,34 @@ function FormField({
       />
     </label>
   );
+}
+
+function TextAreaField({
+  label,
+  onChange,
+  placeholder,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  value: string;
+}) {
+  return (
+    <label className="mobile-field">
+      <span>{label}</span>
+      <textarea
+        className="mobile-textarea"
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        value={value}
+      />
+    </label>
+  );
+}
+
+function formatListForDisplay(value: readonly string[]) {
+  return value.length ? value.join(", ") : "-";
 }
 
 function PhoneField({
