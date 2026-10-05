@@ -917,6 +917,12 @@ button {
   margin-top: 38px;
 }
 
+.audience-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .audience-row {
   display: flex;
   align-items: center;

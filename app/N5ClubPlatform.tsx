@@ -6,6 +6,12 @@ type Path = "entry" | "creator" | "business" | "done";
 type SubmitState = "idle" | "submitting" | "error";
 type SubmissionType = "creator" | "business";
 
+type AudienceGender = {
+  female: string;
+  male: string;
+  otherMixed: string;
+};
+
 type CreatorForm = {
   firstName: string;
   lastName: string;
@@ -19,7 +25,7 @@ type CreatorForm = {
   avgStoryViews: string;
   avgReelViews: string;
   engagementRate: string;
-  audienceGender: string;
+  audienceGender: AudienceGender;
 };
 
 type BusinessForm = {
@@ -181,7 +187,11 @@ function createInitialCreatorForm(): CreatorForm {
     avgStoryViews: "",
     avgReelViews: "",
     engagementRate: "",
-    audienceGender: "",
+    audienceGender: {
+      female: "",
+      male: "",
+      otherMixed: "",
+    },
   };
 }
 
@@ -435,7 +445,11 @@ export function N5ClubPlatform() {
           avg_story_views: creatorForm.avgStoryViews,
           avg_reel_views: creatorForm.avgReelViews,
           engagement_rate: creatorForm.engagementRate,
-          audience_gender: creatorForm.audienceGender,
+          audience_gender: {
+            female: creatorForm.audienceGender.female,
+            male: creatorForm.audienceGender.male,
+            other_mixed: creatorForm.audienceGender.otherMixed,
+          },
           insight_file_paths: insightFilePaths,
           rate_card_path: rateCardPath,
         },
@@ -491,7 +505,11 @@ export function N5ClubPlatform() {
       if (!creatorForm.avgStoryViews.trim()) return "Please enter your average story views.";
       if (!creatorForm.avgReelViews.trim()) return "Please enter your average reel views.";
       if (!creatorForm.engagementRate.trim()) return "Please enter your engagement rate.";
-      if (!creatorForm.audienceGender.trim()) return "Please enter your audience gender split.";
+      if (!creatorForm.audienceGender.female.trim()) return "Please enter your female audience percentage.";
+      if (!creatorForm.audienceGender.male.trim()) return "Please enter your male audience percentage.";
+      if (!creatorForm.audienceGender.otherMixed.trim()) {
+        return "Please enter your other or mixed audience percentage.";
+      }
     }
     if (step.kind === "rates" && !rateCardFile) {
       return "Please upload your rate card.";
@@ -1536,12 +1554,41 @@ function InsightsFields({
         />
       </div>
       <p className="field-label audience-label">Audience</p>
-      <FormField
-        label="Gender split"
-        onChange={(value) => onUpdateCreator("audienceGender", value)}
-        placeholder="Female __%, Male __%, Other/Mixed __%"
-        value={creatorForm.audienceGender}
-      />
+      <div className="audience-grid">
+        <FormField
+          label="Female %"
+          onChange={(value) =>
+            onUpdateCreator("audienceGender", {
+              ...creatorForm.audienceGender,
+              female: value,
+            })
+          }
+          placeholder="e.g. 72"
+          value={creatorForm.audienceGender.female}
+        />
+        <FormField
+          label="Male %"
+          onChange={(value) =>
+            onUpdateCreator("audienceGender", {
+              ...creatorForm.audienceGender,
+              male: value,
+            })
+          }
+          placeholder="e.g. 18"
+          value={creatorForm.audienceGender.male}
+        />
+        <FormField
+          label="Other/Mixed %"
+          onChange={(value) =>
+            onUpdateCreator("audienceGender", {
+              ...creatorForm.audienceGender,
+              otherMixed: value,
+            })
+          }
+          placeholder="e.g. 10"
+          value={creatorForm.audienceGender.otherMixed}
+        />
+      </div>
       <label className="upload-pill">
         <input
           accept="image/jpeg,image/png,image/webp,application/pdf"

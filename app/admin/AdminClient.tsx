@@ -684,6 +684,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           "Interests",
           "Platforms",
           "Followers",
+          "Audience",
           "Status",
           "Internal notes",
           "Submitted",
@@ -712,6 +713,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           formatListForCsv(creator.interests),
           formatListForCsv(creator.platforms),
           creator.followers?.instagram ?? "",
+          formatInsightValue(creator.insights, "audience_gender"),
           creator.status ?? "new",
           creator.internal_notes ?? "",
           creator.created_at,
@@ -1264,6 +1266,21 @@ function getRateCardPath(creator: CreatorApplication) {
 
 function formatInsightValue(insights: Record<string, unknown> | null, key: string) {
   const value = insights?.[key];
+  if (key === "audience_gender" && value && typeof value === "object" && !Array.isArray(value)) {
+    const audience = value as Record<string, unknown>;
+    const female = typeof audience.female === "string" ? audience.female : "";
+    const male = typeof audience.male === "string" ? audience.male : "";
+    const otherMixed = typeof audience.other_mixed === "string"
+      ? audience.other_mixed
+      : typeof audience.otherMixed === "string"
+        ? audience.otherMixed
+        : "";
+    return [
+      female ? `Female ${female}%` : "",
+      male ? `Male ${male}%` : "",
+      otherMixed ? `Other/Mixed ${otherMixed}%` : "",
+    ].filter(Boolean).join(", ") || "-";
+  }
   return typeof value === "string" && value ? value : "-";
 }
 
