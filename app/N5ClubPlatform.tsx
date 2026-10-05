@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 type Path = "entry" | "creator" | "business" | "done";
 type SubmitState = "idle" | "submitting" | "error";
+type SubmissionType = "creator" | "business";
 
 type CreatorForm = {
   firstName: string;
@@ -153,6 +154,50 @@ const businessSteps = [
     kind: "notes",
   },
 ] as const;
+
+function createInitialCreatorSelections() {
+  return Object.fromEntries(
+    creatorSteps.map((step, index) => [index, "selected" in step ? [...step.selected] : []]),
+  );
+}
+
+function createInitialCreatorForm(): CreatorForm {
+  return {
+    firstName: "",
+    lastName: "",
+    email: "",
+    phoneCountryCode: "+971",
+    phone: "",
+    location: "",
+    nationality: "",
+    socialHandles: {
+      Instagram: "",
+      TikTok: "",
+      YouTube: "",
+      Snapchat: "",
+      Other: "",
+    },
+    followers: "",
+    avgStoryViews: "",
+    avgReelViews: "",
+    engagementRate: "",
+    audienceGender: "",
+  };
+}
+
+function createInitialBusinessForm(): BusinessForm {
+  return {
+    companyName: "",
+    contactName: "",
+    email: "",
+    phoneCountryCode: "+971",
+    phone: "",
+    companyLocation: "",
+    budget: "",
+    timeline: "",
+    notes: "",
+  };
+}
 const countryOptions = [
   ["af", "Afghanistan", "+93"], ["al", "Albania", "+355"], ["dz", "Algeria", "+213"],
   ["ad", "Andorra", "+376"], ["ao", "Angola", "+244"], ["ag", "Antigua and Barbuda", "+1"],
@@ -229,50 +274,19 @@ export function N5ClubPlatform() {
   const [creatorStep, setCreatorStep] = useState(0);
   const [businessStep, setBusinessStep] = useState(0);
   const [creatorSelections, setCreatorSelections] = useState<Record<number, string[]>>(() =>
-    Object.fromEntries(
-      creatorSteps.map((step, index) => [index, "selected" in step ? [...step.selected] : []]),
-    ),
+    createInitialCreatorSelections(),
   );
   const [businessCategoriesSelected, setBusinessCategoriesSelected] = useState<string[]>([]);
   const [businessNeedsSelected, setBusinessNeedsSelected] = useState<string[]>([]);
+  const [lastSubmissionType, setLastSubmissionType] = useState<SubmissionType>("creator");
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
   const [stepError, setStepError] = useState("");
   const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
   const [insightFiles, setInsightFiles] = useState<File[]>([]);
   const [rateCardFile, setRateCardFile] = useState<File | null>(null);
   const [profilePhotoPreviewUrl, setProfilePhotoPreviewUrl] = useState("");
-  const [creatorForm, setCreatorForm] = useState<CreatorForm>({
-    firstName: "",
-    lastName: "",
-    email: "",
-    phoneCountryCode: "+971",
-    phone: "",
-    location: "",
-    nationality: "",
-    socialHandles: {
-      Instagram: "",
-      TikTok: "",
-      YouTube: "",
-      Snapchat: "",
-      Other: "",
-    },
-    followers: "",
-    avgStoryViews: "",
-    avgReelViews: "",
-    engagementRate: "",
-    audienceGender: "",
-  });
-  const [businessForm, setBusinessForm] = useState<BusinessForm>({
-    companyName: "",
-    contactName: "",
-    email: "",
-    phoneCountryCode: "+971",
-    phone: "",
-    companyLocation: "",
-    budget: "",
-    timeline: "",
-    notes: "",
-  });
+  const [creatorForm, setCreatorForm] = useState<CreatorForm>(() => createInitialCreatorForm());
+  const [businessForm, setBusinessForm] = useState<BusinessForm>(() => createInitialBusinessForm());
 
   const currentStep = creatorSteps[creatorStep];
   const currentBusinessStep = businessSteps[businessStep];
@@ -343,7 +357,7 @@ export function N5ClubPlatform() {
     setBusinessForm((current) => ({ ...current, [field]: value }));
   }
 
-  function advanceBusiness() {
+  async function advanceBusiness() {
     const error = getBusinessStepError();
     if (error) {
       setStepError(error);
@@ -352,10 +366,34 @@ export function N5ClubPlatform() {
     setStepError("");
 
     if (businessStep >= businessSteps.length - 1) {
-      void submitBusinessRequest();
+      await submitBusinessRequest();
       return;
     }
     setBusinessStep((step) => step + 1);
+  }
+
+  function resetCreatorFlow() {
+    setCreatorStep(0);
+    setCreatorSelections(createInitialCreatorSelections());
+    setCreatorForm(createInitialCreatorForm());
+    setProfilePhotoFile(null);
+    setInsightFiles([]);
+    setRateCardFile(null);
+  }
+
+  function resetBusinessFlow() {
+    setBusinessStep(0);
+    setBusinessCategoriesSelected([]);
+    setBusinessNeedsSelected([]);
+    setBusinessForm(createInitialBusinessForm());
+  }
+
+  function resetToEntry() {
+    setPath("entry");
+    setStepError("");
+    setSubmitState("idle");
+    resetCreatorFlow();
+    resetBusinessFlow();
   }
 
   async function submitCreatorApplication() {
@@ -415,6 +453,7 @@ export function N5ClubPlatform() {
       }
       await insertSupabaseRow("creator_applications", payload);
       setSubmitState("idle");
+      setLastSubmissionType("creator");
       setPath("done");
     } catch (error) {
       console.error(error);
@@ -484,6 +523,7 @@ export function N5ClubPlatform() {
         notes: structuredNotes,
       });
       setSubmitState("idle");
+      setLastSubmissionType("business");
       setPath("done");
     } catch (error) {
       console.error(error);
@@ -603,7 +643,9 @@ export function N5ClubPlatform() {
                 />
               )}
 
-              {path === "done" && <ConfirmationScreen onReset={() => setPath("entry")} />}
+              {path === "done" && (
+                <ConfirmationScreen onReset={resetToEntry} type={lastSubmissionType} />
+              )}
             </div>
           </div>
         </section>
@@ -1210,14 +1252,27 @@ function BusinessScreen({
   );
 }
 
-function ConfirmationScreen({ onReset }: { onReset: () => void }) {
+function ConfirmationScreen({ onReset, type }: { onReset: () => void; type: SubmissionType }) {
+  const confirmation =
+    type === "business"
+      ? {
+          label: "REQUEST RECEIVED",
+          title: "Business request submitted.",
+          helper: "We'll review your campaign details and come back with the next step shortly.",
+        }
+      : {
+          label: "YOU'RE IN THE",
+          title: "Your application has been submitted.",
+          helper: "We'll review your profile and get back to you shortly.",
+        };
+
   return (
     <section className="confirmation-screen">
       <div className="confirmation-copy">
-        <p>YOU&apos;RE IN THE</p>
+        <p>{confirmation.label}</p>
         <h1>Nº5 CLUB</h1>
-        <h2>Your application has been submitted.</h2>
-        <span>We&apos;ll review your profile and get back to you shortly.</span>
+        <h2>{confirmation.title}</h2>
+        <span>{confirmation.helper}</span>
       </div>
       <button className="bottom-action" onClick={onReset} type="button">
         BACK TO Nº5 CLUB
