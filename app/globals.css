@@ -1001,6 +1001,34 @@ button {
   line-height: 1.4;
 }
 
+.rate-extraction-status {
+  margin: -4px 0 0;
+  border: 1px solid #e2ded6;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--muted);
+  padding: 12px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.rate-extraction-status.extracting {
+  border-color: rgba(185, 166, 109, 0.5);
+  color: #7f7041;
+}
+
+.rate-extraction-status.extracted {
+  border-color: rgba(32, 128, 83, 0.28);
+  color: #207044;
+}
+
+.rate-extraction-status.error,
+.rate-extraction-status.manual {
+  border-color: rgba(155, 55, 43, 0.22);
+  color: #9b372b;
+}
+
 .rate-review-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 type Path = "entry" | "creator" | "business" | "done";
 type SubmitState = "idle" | "submitting" | "error";
 type SubmissionType = "creator" | "business";
+type RateCardExtractionState = "idle" | "extracting" | "extracted" | "manual" | "error";
 
 type AudienceGender = {
   female: string;
@@ -19,6 +20,7 @@ type RateCardDetails = {
   instagramPost: string;
   packageRate: string;
   notes: string;
+  extractionStatus: string;
 };
 
 type CreatorForm = {
@@ -209,6 +211,7 @@ function createInitialCreatorForm(): CreatorForm {
       instagramPost: "",
       packageRate: "",
       notes: "",
+      extractionStatus: "manual",
     },
   };
 }
@@ -312,6 +315,8 @@ export function N5ClubPlatform() {
   const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
   const [insightFiles, setInsightFiles] = useState<File[]>([]);
   const [rateCardFile, setRateCardFile] = useState<File | null>(null);
+  const [rateCardExtractionState, setRateCardExtractionState] = useState<RateCardExtractionState>("idle");
+  const [rateCardExtractionMessage, setRateCardExtractionMessage] = useState("");
   const [profilePhotoPreviewUrl, setProfilePhotoPreviewUrl] = useState("");
   const [creatorForm, setCreatorForm] = useState<CreatorForm>(() => createInitialCreatorForm());
   const [businessForm, setBusinessForm] = useState<BusinessForm>(() => createInitialBusinessForm());
@@ -385,6 +390,76 @@ export function N5ClubPlatform() {
     setBusinessForm((current) => ({ ...current, [field]: value }));
   }
 
+  async function handleRateCardChange(file: File | null) {
+    setStepError("");
+    setRateCardFile(file);
+
+    if (!file) {
+      setRateCardExtractionState("idle");
+      setRateCardExtractionMessage("");
+      setCreatorForm((current) => ({
+        ...current,
+        rateCard: createInitialCreatorForm().rateCard,
+      }));
+      return;
+    }
+
+    setRateCardExtractionState("extracting");
+    setRateCardExtractionMessage("Reading the uploaded rate card...");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/extract-rate-card", {
+        method: "POST",
+        body: formData,
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result?.error || "Rate card extraction failed.");
+      }
+
+      if (result.mode === "manual") {
+        setRateCardExtractionState("manual");
+        setRateCardExtractionMessage(
+          result.message || "Automatic extraction is not configured yet. Please confirm rates manually.",
+        );
+        setCreatorForm((current) => ({
+          ...current,
+          rateCard: {
+            ...current.rateCard,
+            extractionStatus: "manual",
+          },
+        }));
+        return;
+      }
+
+      setCreatorForm((current) => ({
+        ...current,
+        rateCard: {
+          ...current.rateCard,
+          ...result.rateCard,
+          extractionStatus: "ai_extracted",
+        },
+      }));
+      setRateCardExtractionState("extracted");
+      setRateCardExtractionMessage("Rates extracted. Please review and edit if needed.");
+    } catch (error) {
+      console.error(error);
+      setRateCardExtractionState("error");
+      setRateCardExtractionMessage("We couldn't extract this rate card automatically. Please enter the rates manually.");
+      setCreatorForm((current) => ({
+        ...current,
+        rateCard: {
+          ...current.rateCard,
+          extractionStatus: "manual_error",
+        },
+      }));
+    }
+  }
+
   async function advanceBusiness() {
     const error = getBusinessStepError();
     if (error) {
@@ -407,6 +482,8 @@ export function N5ClubPlatform() {
     setProfilePhotoFile(null);
     setInsightFiles([]);
     setRateCardFile(null);
+    setRateCardExtractionState("idle");
+    setRateCardExtractionMessage("");
   }
 
   function resetBusinessFlow() {
@@ -476,7 +553,7 @@ export function N5ClubPlatform() {
             package_rate: creatorForm.rateCard.packageRate,
             notes: creatorForm.rateCard.notes,
             original_file_name: rateCardFile?.name ?? "",
-            extraction_status: "manual_review",
+            extraction_status: creatorForm.rateCard.extractionStatus,
           },
           insight_file_paths: insightFilePaths,
           rate_card_path: rateCardPath,
@@ -650,14 +727,13 @@ export function N5ClubPlatform() {
                     setStepError("");
                     setProfilePhotoFile(file);
                   }}
-                  onRateCardChange={(file) => {
-                    setStepError("");
-                    setRateCardFile(file);
-                  }}
+                  onRateCardChange={handleRateCardChange}
                   onUpdateCreator={updateCreatorField}
                   onToggle={toggleCreatorOption}
                   profilePhotoName={profilePhotoFile?.name ?? ""}
                   profilePhotoPreviewUrl={profilePhotoPreviewUrl}
+                  rateCardExtractionMessage={rateCardExtractionMessage}
+                  rateCardExtractionState={rateCardExtractionState}
                   rateCardName={rateCardFile?.name ?? ""}
                   selected={creatorSelections[creatorStep] ?? []}
                   stepError={stepError}
@@ -927,6 +1003,8 @@ function CreatorStepScreen({
   onUpdateCreator,
   profilePhotoName,
   profilePhotoPreviewUrl,
+  rateCardExtractionMessage,
+  rateCardExtractionState,
   rateCardName,
   selected,
   stepError,
@@ -945,6 +1023,8 @@ function CreatorStepScreen({
   onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
   profilePhotoName: string;
   profilePhotoPreviewUrl: string;
+  rateCardExtractionMessage: string;
+  rateCardExtractionState: RateCardExtractionState;
   rateCardName: string;
   selected: readonly string[];
   stepError: string;
@@ -1106,6 +1186,8 @@ function CreatorStepScreen({
           creatorForm={creatorForm}
           onRateCardChange={onRateCardChange}
           onUpdateCreator={onUpdateCreator}
+          rateCardExtractionMessage={rateCardExtractionMessage}
+          rateCardExtractionState={rateCardExtractionState}
           rateCardName={rateCardName}
         />
       )}
@@ -1644,13 +1726,19 @@ function RatesFields({
   creatorForm,
   onRateCardChange,
   onUpdateCreator,
+  rateCardExtractionMessage,
+  rateCardExtractionState,
   rateCardName,
 }: {
   creatorForm: CreatorForm;
   onRateCardChange: (file: File | null) => void;
   onUpdateCreator: <K extends keyof CreatorForm>(field: K, value: CreatorForm[K]) => void;
+  rateCardExtractionMessage: string;
+  rateCardExtractionState: RateCardExtractionState;
   rateCardName: string;
 }) {
+  const isExtracting = rateCardExtractionState === "extracting";
+
   function updateRateCard(field: keyof RateCardDetails, value: string) {
     onUpdateCreator("rateCard", {
       ...creatorForm.rateCard,
@@ -1663,15 +1751,23 @@ function RatesFields({
       <label className="upload-pill rate-upload-card">
         <input
           accept="application/pdf,image/jpeg,image/png,image/webp"
+          disabled={isExtracting}
           onChange={(event) => onRateCardChange(event.target.files?.[0] ?? null)}
           type="file"
         />
-        <strong>{rateCardName ? "RATE CARD ADDED" : "UPLOAD RATE CARD"}</strong>
+        <strong>
+          {isExtracting ? "EXTRACTING RATES..." : rateCardName ? "RATE CARD ADDED" : "UPLOAD RATE CARD"}
+        </strong>
         <span>{rateCardName || "PDF, PNG, JPG or WEBP"}</span>
       </label>
       <p className="muted-note">
-        Upload your complete current rate card. We keep the original file for review.
+        Upload your complete current rate card. We keep the original file and prefill rates when possible.
       </p>
+      {rateCardExtractionMessage && (
+        <p className={`rate-extraction-status ${rateCardExtractionState}`}>
+          {rateCardExtractionMessage}
+        </p>
+      )}
       {rateCardName && (
         <div className="rate-review-card">
           <div>
