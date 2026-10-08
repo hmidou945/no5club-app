@@ -1384,15 +1384,9 @@ function formatInsightValue(insights: Record<string, unknown> | null, key: strin
     const audience = value as Record<string, unknown>;
     const female = typeof audience.female === "string" ? audience.female : "";
     const male = typeof audience.male === "string" ? audience.male : "";
-    const otherMixed = typeof audience.other_mixed === "string"
-      ? audience.other_mixed
-      : typeof audience.otherMixed === "string"
-        ? audience.otherMixed
-        : "";
     return [
       female ? `Female ${female}%` : "",
       male ? `Male ${male}%` : "",
-      otherMixed ? `Other/Mixed ${otherMixed}%` : "",
     ].filter(Boolean).join(", ") || "-";
   }
   return typeof value === "string" && value ? value : "-";
