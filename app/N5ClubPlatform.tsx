@@ -4,13 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 
 type Path = "entry" | "creator" | "business" | "done";
 type SubmitState = "idle" | "submitting" | "error";
-type SubmissionType = "creator" | "business";
 type RateCardExtractionState = "idle" | "extracting" | "extracted" | "manual" | "error";
 
 type AudienceGender = {
   female: string;
   male: string;
-  otherMixed: string;
 };
 
 type RateCardDetails = {
@@ -29,6 +27,7 @@ type CreatorForm = {
   email: string;
   phoneCountryCode: string;
   phone: string;
+  dateOfBirth: string;
   location: string;
   nationality: string;
   socialHandles: Record<string, string>;
@@ -138,36 +137,64 @@ const creatorSteps = [
   },
 ] as const;
 
-const businessCategories = ["Clinic", "Wellness", "Pilates", "Fitness", "Beauty", "Hospitality", "Other"];
+const businessCategories = [
+  "Aesthetic Clinic",
+  "Health Clinic",
+  "Beauty Salon",
+  "Wellness",
+  "Pilates Studio",
+  "Yoga Studio",
+  "Fitness Studio",
+  "Spa",
+  "Recovery & Longevity",
+  "Hair & Beauty",
+  "Hospitality",
+  "E-commerce / Product Brand",
+  "Fashion Brand",
+  "Lifestyle Brand",
+  "Other",
+];
 const businessNeeds = ["Influencers", "Models", "UGC Creators", "Content Creators"];
 const businessSteps = [
   {
-    eyebrow: "1 / 5",
+    eyebrow: "1 / 7",
     title: "What type of business are you?",
     helper: "Select all that apply.",
     kind: "category",
   },
   {
-    eyebrow: "2 / 5",
+    eyebrow: "2 / 7",
     title: "What are you looking for?",
     helper: "Select the talent you need.",
     kind: "needs",
   },
   {
-    eyebrow: "3 / 5",
-    title: "Tell us about the project",
-    helper: "A few details help us match you faster.",
-    kind: "project",
+    eyebrow: "3 / 7",
+    title: "Tell us about your company",
+    helper: "This helps us qualify the request.",
+    kind: "company",
   },
   {
-    eyebrow: "4 / 5",
+    eyebrow: "4 / 7",
+    title: "Where and when?",
+    helper: "Share your location and expected timeline.",
+    kind: "logistics",
+  },
+  {
+    eyebrow: "5 / 7",
+    title: "What's the budget?",
+    helper: "An estimate is enough for now.",
+    kind: "budget",
+  },
+  {
+    eyebrow: "6 / 7",
     title: "Who should we contact?",
     helper: "We'll use these details for follow-up only.",
     kind: "contact",
   },
   {
-    eyebrow: "5 / 5",
-    title: "Anything else we should know?",
+    eyebrow: "7 / 7",
+    title: "Tell us about the project",
     helper: "Optional, but useful for briefing creators.",
     kind: "notes",
   },
@@ -186,6 +213,7 @@ function createInitialCreatorForm(): CreatorForm {
     email: "",
     phoneCountryCode: "+971",
     phone: "",
+    dateOfBirth: "",
     location: "",
     nationality: "",
     socialHandles: {
@@ -202,7 +230,6 @@ function createInitialCreatorForm(): CreatorForm {
     audienceGender: {
       female: "",
       male: "",
-      otherMixed: "",
     },
     rateCard: {
       currency: "AED",
@@ -309,7 +336,6 @@ export function N5ClubPlatform() {
   );
   const [businessCategoriesSelected, setBusinessCategoriesSelected] = useState<string[]>([]);
   const [businessNeedsSelected, setBusinessNeedsSelected] = useState<string[]>([]);
-  const [lastSubmissionType, setLastSubmissionType] = useState<SubmissionType>("creator");
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
   const [stepError, setStepError] = useState("");
   const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
@@ -424,7 +450,7 @@ export function N5ClubPlatform() {
       if (result.mode === "manual") {
         setRateCardExtractionState("manual");
         setRateCardExtractionMessage(
-          result.message || "Automatic extraction is not configured yet. Please confirm rates manually.",
+          result.message || "Automatic extraction is not available right now. Please confirm the main rates manually.",
         );
         setCreatorForm((current) => ({
           ...current,
@@ -527,6 +553,7 @@ export function N5ClubPlatform() {
         last_name: creatorForm.lastName,
         email: creatorForm.email,
         phone: `${creatorForm.phoneCountryCode} ${creatorForm.phone}`.trim(),
+        date_of_birth: creatorForm.dateOfBirth,
         location: creatorForm.location,
         nationality: creatorForm.nationality,
         creator_types: creatorSelections[0] ?? [],
@@ -543,7 +570,6 @@ export function N5ClubPlatform() {
           audience_gender: {
             female: creatorForm.audienceGender.female,
             male: creatorForm.audienceGender.male,
-            other_mixed: creatorForm.audienceGender.otherMixed,
           },
           rate_card: {
             currency: creatorForm.rateCard.currency,
@@ -572,7 +598,6 @@ export function N5ClubPlatform() {
       }
       await insertSupabaseRow("creator_applications", payload);
       setSubmitState("idle");
-      setLastSubmissionType("creator");
       setPath("done");
     } catch (error) {
       console.error(error);
@@ -602,6 +627,7 @@ export function N5ClubPlatform() {
         return "Please enter a valid email address.";
       }
       if (!creatorForm.phone.trim()) return "Please enter your phone number.";
+      if (!creatorForm.dateOfBirth.trim()) return "Please enter your date of birth.";
       if (!creatorForm.nationality.trim()) return "Please select your nationality.";
       if (!profilePhotoFile) return "Please upload a profile photo.";
     }
@@ -612,12 +638,21 @@ export function N5ClubPlatform() {
       if (!creatorForm.engagementRate.trim()) return "Please enter your engagement rate.";
       if (!creatorForm.audienceGender.female.trim()) return "Please enter your female audience percentage.";
       if (!creatorForm.audienceGender.male.trim()) return "Please enter your male audience percentage.";
-      if (!creatorForm.audienceGender.otherMixed.trim()) {
-        return "Please enter your other or mixed audience percentage.";
-      }
+      if (insightFiles.length === 0) return "Please upload your social media insights.";
     }
-    if (step.kind === "rates" && !rateCardFile) {
-      return "Please upload your rate card.";
+    if (step.kind === "rates") {
+      if (!rateCardFile) return "Please upload your rate card.";
+      if (rateCardExtractionState === "extracting") {
+        return "Please wait until the rate card review is complete.";
+      }
+      if (
+        !creatorForm.rateCard.instagramStory.trim() &&
+        !creatorForm.rateCard.instagramReel.trim() &&
+        !creatorForm.rateCard.instagramPost.trim() &&
+        !creatorForm.rateCard.packageRate.trim()
+      ) {
+        return "Please confirm at least one rate from your rate card.";
+      }
     }
     if (step.kind === "collaborations" && selected.length === 0) {
       return "Please select at least one collaboration type.";
@@ -646,7 +681,6 @@ export function N5ClubPlatform() {
         notes: structuredNotes,
       });
       setSubmitState("idle");
-      setLastSubmissionType("business");
       setPath("done");
     } catch (error) {
       console.error(error);
@@ -663,9 +697,14 @@ export function N5ClubPlatform() {
     if (step.kind === "needs" && businessNeedsSelected.length === 0) {
       return "Please select at least one talent need.";
     }
-    if (step.kind === "project") {
+    if (step.kind === "company") {
       if (!businessForm.companyName.trim()) return "Please enter your company name.";
+    }
+    if (step.kind === "logistics") {
       if (!businessForm.companyLocation.trim()) return "Please enter your business location.";
+      if (!businessForm.timeline.trim()) return "Please enter an expected timeline.";
+    }
+    if (step.kind === "budget") {
       if (!businessForm.budget.trim()) return "Please enter an estimated budget.";
     }
     if (step.kind === "contact") {
@@ -765,9 +804,7 @@ export function N5ClubPlatform() {
                 />
               )}
 
-              {path === "done" && (
-                <ConfirmationScreen onReset={resetToEntry} type={lastSubmissionType} />
-              )}
+              {path === "done" && <ConfirmationScreen onReset={resetToEntry} />}
             </div>
           </div>
         </section>
@@ -815,7 +852,7 @@ function DesktopHomePanel() {
 
 function DesktopFlowPanel({ path }: { path: Path }) {
   const items = path === "business"
-    ? ["Category", "Talent", "Project", "Contact", "Submit"]
+    ? ["Category", "Talent", "Company", "Location", "Budget", "Contact", "Submit"]
     : ["Type", "Interests", "Location", "Socials", "Profile", "Insights", "Rate Card", "Submit"];
 
   return (
@@ -1197,7 +1234,7 @@ function CreatorStepScreen({
           <FormField
             label="Email"
             onChange={(value) => onUpdateCreator("email", value)}
-            placeholder="you@email.com"
+            placeholder="You@email.com"
             type="email"
             value={creatorForm.email}
           />
@@ -1206,6 +1243,13 @@ function CreatorStepScreen({
             onCountryCodeChange={(value) => onUpdateCreator("phoneCountryCode", value)}
             onPhoneChange={(value) => onUpdateCreator("phone", value)}
             phone={creatorForm.phone}
+          />
+          <FormField
+            label="Date of birth"
+            onChange={(value) => onUpdateCreator("dateOfBirth", value)}
+            placeholder="YYYY-MM-DD"
+            type="date"
+            value={creatorForm.dateOfBirth}
           />
           <NationalitySelect
             onChange={(value) => onUpdateCreator("nationality", value)}
@@ -1343,7 +1387,7 @@ function BusinessScreen({
         </div>
       )}
 
-      {step.kind === "project" && (
+      {step.kind === "company" && (
         <div className="stacked-flow">
           <FormField
             label="Company"
@@ -1351,6 +1395,11 @@ function BusinessScreen({
             placeholder="Company name"
             value={businessForm.companyName}
           />
+        </div>
+      )}
+
+      {step.kind === "logistics" && (
+        <div className="stacked-flow">
           <FormField
             label="Location"
             onChange={(value) => onUpdateBusiness("companyLocation", value)}
@@ -1358,16 +1407,21 @@ function BusinessScreen({
             value={businessForm.companyLocation}
           />
           <FormField
-            label="Budget"
-            onChange={(value) => onUpdateBusiness("budget", value)}
-            placeholder="AED..."
-            value={businessForm.budget}
-          />
-          <FormField
             label="Timeline"
             onChange={(value) => onUpdateBusiness("timeline", value)}
             placeholder="ASAP, next month, campaign date..."
             value={businessForm.timeline}
+          />
+        </div>
+      )}
+
+      {step.kind === "budget" && (
+        <div className="stacked-flow">
+          <FormField
+            label="Budget"
+            onChange={(value) => onUpdateBusiness("budget", value)}
+            placeholder="AED..."
+            value={businessForm.budget}
           />
         </div>
       )}
@@ -1441,27 +1495,18 @@ function BusinessScreen({
   );
 }
 
-function ConfirmationScreen({ onReset, type }: { onReset: () => void; type: SubmissionType }) {
-  const confirmation =
-    type === "business"
-      ? {
-          label: "REQUEST RECEIVED",
-          title: "Business request submitted.",
-          helper: "We'll review your campaign details and come back with the next step shortly.",
-        }
-      : {
-          label: "YOU'RE IN THE",
-          title: "Your application has been submitted.",
-          helper: "We'll review your profile and get back to you shortly.",
-        };
-
+function ConfirmationScreen({ onReset }: { onReset: () => void }) {
   return (
     <section className="confirmation-screen">
+      <img
+        alt=""
+        className="confirmation-visual"
+        src="/n5club-welcome-card.png"
+      />
       <div className="confirmation-copy">
-        <p>{confirmation.label}</p>
-        <h1>Nº5 CLUB</h1>
-        <h2>{confirmation.title}</h2>
-        <span>{confirmation.helper}</span>
+        <img alt="Nº5 CLUB" className="confirmation-logo" src="/n5club-wordmark.png" />
+        <h2>Your application has been submitted.</h2>
+        <span>We'll review your details and get back to you shortly.</span>
       </div>
       <button className="bottom-action" onClick={onReset} type="button">
         BACK TO Nº5 CLUB
@@ -1613,14 +1658,14 @@ function NationalitySelect({
         <button
           aria-expanded={isOpen}
           aria-haspopup="listbox"
-          className="nationality-trigger"
+          className={selectedCountry ? "nationality-trigger" : "nationality-trigger no-flag"}
           onClick={() => {
             setIsOpen((current) => !current);
             setQuery("");
           }}
           type="button"
         >
-          {selectedCountry ? <CountryFlag code={selectedCountry.code} /> : <span className="flag-placeholder" />}
+          {selectedCountry && <CountryFlag code={selectedCountry.code} />}
           <span>{selectedCountry ? `${selectedCountry.name} ${selectedCountry.dial}` : "Select your nationality"}</span>
         </button>
         {isOpen && (
@@ -1747,17 +1792,6 @@ function InsightsFields({
           }
           placeholder="e.g. 18"
           value={creatorForm.audienceGender.male}
-        />
-        <FormField
-          label="Other/Mixed %"
-          onChange={(value) =>
-            onUpdateCreator("audienceGender", {
-              ...creatorForm.audienceGender,
-              otherMixed: value,
-            })
-          }
-          placeholder="e.g. 10"
-          value={creatorForm.audienceGender.otherMixed}
         />
       </div>
       <label className="upload-pill">

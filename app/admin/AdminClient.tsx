@@ -20,6 +20,7 @@ type CreatorApplication = {
   last_name: string | null;
   email: string | null;
   phone: string | null;
+  date_of_birth?: string | null;
   location: string | null;
   nationality?: string | null;
   creator_types: string[] | null;
@@ -732,6 +733,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           "Name",
           "Email",
           "Phone",
+          "Date of birth",
           "Location",
           "Nationality",
           "Types",
@@ -762,6 +764,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           getCreatorName(creator),
           creator.email ?? "",
           creator.phone ?? "",
+          creator.date_of_birth ?? "",
           creator.location ?? "",
           creator.nationality ?? "",
           formatListForCsv(creator.creator_types),
@@ -940,6 +943,7 @@ function CreatorDetail({
           <div className="mt-6 grid grid-cols-2 gap-3 text-sm max-[620px]:grid-cols-1">
             <DetailField label="Email" value={creator.email || "-"} />
             <DetailField label="Phone" value={creator.phone || "-"} />
+            <DetailField label="Date of birth" value={creator.date_of_birth || "-"} />
             <DetailField label="Location" value={creator.location || "-"} />
             <DetailField label="Nationality" value={creator.nationality || "-"} />
           </div>

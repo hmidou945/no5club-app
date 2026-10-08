@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (!apiKey) {
     return NextResponse.json({
       mode: "manual",
-      message: "Automatic rate card extraction is ready, but OPENAI_API_KEY is not configured yet.",
+      message: "Automatic extraction is not available right now. Please confirm the main rates manually.",
     });
   }
 
