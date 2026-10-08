@@ -243,12 +243,15 @@ button {
 }
 
 .contact-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 36px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #fff;
   color: var(--ink);
-  padding: 0 16px;
+  padding: 0 12px;
   font-size: 13px;
   font-weight: 800;
 }
@@ -259,20 +262,65 @@ button {
   top: calc(100% + 10px);
   right: 0;
   display: grid;
-  min-width: 235px;
-  gap: 8px;
+  min-width: 242px;
+  gap: 2px;
   border: 1px solid #d8cfbd;
-  border-radius: 18px;
+  border-radius: 16px;
   background: #fff;
   box-shadow: 0 18px 42px rgba(18, 18, 18, 0.14);
-  padding: 12px;
+  padding: 8px;
 }
 
 .contact-popover a {
   color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
   text-decoration: none;
+}
+
+.contact-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.contact-row:hover {
+  background: #f7f5f0;
+}
+
+.contact-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--ink);
+}
+
+.contact-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--ink);
+}
+
+.contact-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.contact-text strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-text em {
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
 }
 
 .screen-content {
@@ -1318,16 +1366,16 @@ a:focus-visible {
   }
 
   .platform-header {
-    margin: 0 22px;
-    padding-top: 26px;
-    padding-bottom: 18px;
+    margin: 0 20px;
+    padding-top: 18px;
+    padding-bottom: 14px;
   }
 
   .entry-screen,
   .flow-screen,
   .confirmation-screen {
-    min-height: calc(100vh - 86px);
-    padding: 24px 22px 18px;
+    min-height: calc(100vh - 72px);
+    padding: 16px 20px 14px;
   }
 
   .flow-screen {
@@ -1375,8 +1423,10 @@ a:focus-visible {
     display: grid;
     grid-template-columns: 1.18fr 0.82fr;
     grid-template-rows: repeat(2, minmax(0, 1fr));
-    aspect-ratio: 1.35 / 1;
-    gap: 8px;
+    width: min(82vw, 300px);
+    aspect-ratio: 1.5 / 1;
+    margin: 0 auto 14px;
+    gap: 7px;
   }
 
   .entry-brand-visual img {
@@ -1392,14 +1442,43 @@ a:focus-visible {
   }
 
   .entry-actions {
-    margin-top: 42px;
+    gap: 10px;
+    margin-top: 18px;
   }
 
   .entry-logo-large {
-    width: min(100%, 350px);
+    width: min(58vw, 218px);
+  }
+
+  .entry-screen h1 {
+    max-width: 340px;
+    margin-top: 10px;
+    font-size: clamp(27px, 8vw, 32px);
+    line-height: 0.98;
+  }
+
+  .entry-screen .subtitle {
+    max-width: 330px;
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.32;
+  }
+
+  .choice-card {
+    min-height: 61px;
+    padding: 12px 18px;
+  }
+
+  .choice-card strong {
+    font-size: 15px;
+  }
+
+  .choice-card span {
+    font-size: 12px;
+    line-height: 1.25;
   }
 
   .screen-content {
-    min-height: calc(100vh - 86px);
+    min-height: calc(100vh - 72px);
   }
 }

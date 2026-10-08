@@ -937,17 +937,73 @@ function ContactMenu() {
         onClick={() => setIsOpen((current) => !current)}
         type="button"
       >
-        Contact
+        <MailIcon />
+        <span>Contact</span>
+        <ChevronIcon />
       </button>
       {isOpen && (
         <div className="contact-popover">
-          <a href="mailto:contact@n5club.ae">contact@n5club.ae</a>
-          <a href="https://wa.me/971585579217" rel="noreferrer" target="_blank">
-            WhatsApp 058 557 9217
+          <a className="contact-row" href="mailto:contact@n5club.ae">
+            <MailIcon />
+            <span className="contact-text">
+              <strong>contact@n5club.ae</strong>
+            </span>
+          </a>
+          <a className="contact-row" href="https://wa.me/971585579217" rel="noreferrer" target="_blank">
+            <WhatsAppIcon />
+            <span className="contact-text">
+              <strong>+971 58 557 9217</strong>
+              <em>Chat on WhatsApp</em>
+            </span>
           </a>
         </div>
       )}
     </div>
+  );
+}
+
+function MailIcon() {
+  return (
+    <svg aria-hidden="true" className="contact-icon" fill="none" viewBox="0 0 24 24">
+      <path
+        d="M4.75 6.75h14.5v10.5H4.75V6.75Z"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+      />
+      <path
+        d="m5.25 7.25 6.75 5.5 6.75-5.5"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+      />
+    </svg>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg aria-hidden="true" className="contact-icon" fill="none" viewBox="0 0 24 24">
+      <path
+        d="M5.6 18.4 6.5 15.5A7.2 7.2 0 1 1 9 18l-3.4.4Z"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M9.3 8.8c.2-.4.4-.5.7-.4l1 .3c.2 0 .4.2.4.5l.2 1c0 .3 0 .5-.3.7l-.4.3c.4.8 1.1 1.5 2 1.9l.4-.4c.2-.2.5-.3.8-.1l.9.4c.3.1.4.4.3.7l-.3 1c-.1.3-.4.5-.8.5-2.9-.1-5.1-2.1-5.7-4.8-.1-.4.1-.7.4-.9l.4-.3Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg aria-hidden="true" className="contact-chevron" fill="none" viewBox="0 0 16 16">
+      <path d="m4 6 4 4 4-4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+    </svg>
   );
 }
 
