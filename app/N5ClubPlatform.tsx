@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 type Path = "entry" | "creator" | "business" | "done";
 type SubmitState = "idle" | "submitting" | "error";
+type SubmissionType = "creator" | "business";
 type RateCardExtractionState = "idle" | "extracting" | "extracted" | "manual" | "error";
 
 type AudienceGender = {
@@ -364,6 +365,7 @@ const countryOptions = [
 ].map(([code, name, dial]) => ({ code, name, dial }));
 const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud";
+const WHATSAPP_COMMUNITY_URL = "https://chat.whatsapp.com/CDeEXuRgX2pIwOfTIsXeEK";
 
 export function N5ClubPlatform() {
   const [path, setPath] = useState<Path>("entry");
@@ -374,6 +376,7 @@ export function N5ClubPlatform() {
   );
   const [businessCategoriesSelected, setBusinessCategoriesSelected] = useState<string[]>([]);
   const [businessNeedsSelected, setBusinessNeedsSelected] = useState<string[]>([]);
+  const [lastSubmissionType, setLastSubmissionType] = useState<SubmissionType>("creator");
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
   const [stepError, setStepError] = useState("");
   const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
@@ -561,6 +564,7 @@ export function N5ClubPlatform() {
     setPath("entry");
     setStepError("");
     setSubmitState("idle");
+    setLastSubmissionType("creator");
     resetCreatorFlow();
     resetBusinessFlow();
   }
@@ -638,6 +642,7 @@ export function N5ClubPlatform() {
       }
       await insertSupabaseRow("creator_applications", payload);
       setSubmitState("idle");
+      setLastSubmissionType("creator");
       setPath("done");
     } catch (error) {
       console.error(error);
@@ -719,6 +724,7 @@ export function N5ClubPlatform() {
         notes: structuredNotes,
       });
       setSubmitState("idle");
+      setLastSubmissionType("business");
       setPath("done");
     } catch (error) {
       console.error(error);
@@ -842,7 +848,9 @@ export function N5ClubPlatform() {
                 />
               )}
 
-              {path === "done" && <ConfirmationScreen onReset={resetToEntry} />}
+              {path === "done" && (
+                <ConfirmationScreen onReset={resetToEntry} type={lastSubmissionType} />
+              )}
             </div>
           </div>
         </section>
@@ -1025,7 +1033,7 @@ function ContactMenu() {
             </span>
           </a>
           <a className="contact-row" href="https://wa.me/971585579217" rel="noreferrer" target="_blank">
-            <WhatsAppIcon />
+            <ContactWhatsAppIcon />
             <span className="contact-text">
               <strong>+971 58 557 9217</strong>
               <em>Chat on WhatsApp</em>
@@ -1057,7 +1065,7 @@ function MailIcon() {
   );
 }
 
-function WhatsAppIcon() {
+function ContactWhatsAppIcon() {
   return (
     <svg aria-hidden="true" className="contact-icon" fill="none" viewBox="0 0 24 24">
       <path
@@ -1541,7 +1549,9 @@ function BusinessScreen({
   );
 }
 
-function ConfirmationScreen({ onReset }: { onReset: () => void }) {
+function ConfirmationScreen({ onReset, type }: { onReset: () => void; type: SubmissionType }) {
+  const isCreator = type === "creator";
+
   return (
     <section className="confirmation-screen">
       <img
@@ -1549,15 +1559,63 @@ function ConfirmationScreen({ onReset }: { onReset: () => void }) {
         className="confirmation-visual"
         src="/n5club-welcome-card.png"
       />
-      <div className="confirmation-copy">
+      <div className={isCreator ? "confirmation-copy creator-confirmation-copy" : "confirmation-copy"}>
         <img alt="Nº5 CLUB" className="confirmation-logo" src="/n5club-wordmark.png" />
-        <h2>Your application has been submitted.</h2>
-        <span>We'll review your details and get back to you shortly.</span>
+        <h2>{isCreator ? "Welcome to N°5 CLUB." : "Your application has been submitted."}</h2>
+        <span>
+          {isCreator
+            ? "Join our WhatsApp community to get access to all collaborations and stay up to date."
+            : "We'll review your details and get back to you shortly."}
+        </span>
       </div>
+      {isCreator && (
+        <div className="creator-confirmation-extra">
+          <a
+            className="whatsapp-community-link"
+            href={WHATSAPP_COMMUNITY_URL}
+            rel="noreferrer"
+            target="_blank"
+          >
+            <WhatsAppCommunityIcon />
+            <span>JOIN OUR WHATSAPP COMMUNITY</span>
+          </a>
+          <div className="confirmation-divider" />
+          <div className="announcement-badge" aria-hidden="true">
+            <AnnouncementIcon />
+          </div>
+          <p>Be the first to know about new collaborations, opportunities and updates in our community.</p>
+        </div>
+      )}
       <button className="bottom-action" onClick={onReset} type="button">
         BACK TO Nº5 CLUB
       </button>
     </section>
+  );
+}
+
+function WhatsAppCommunityIcon() {
+  return (
+    <svg aria-hidden="true" className="whatsapp-icon" viewBox="0 0 24 24">
+      <path
+        d="M12.03 3.1a8.8 8.8 0 0 0-7.5 13.41l-1.02 3.73 3.82-1a8.78 8.78 0 0 0 4.7 1.35h.01a8.75 8.75 0 0 0 8.76-8.74 8.78 8.78 0 0 0-8.77-8.75Zm.01 15.98h-.01a7.32 7.32 0 0 1-3.73-1.02l-.27-.16-2.27.59.6-2.21-.18-.29a7.28 7.28 0 1 1 5.86 3.09Zm4.01-5.47c-.22-.11-1.3-.64-1.5-.72-.2-.07-.35-.11-.5.11-.15.22-.57.72-.7.87-.13.15-.26.16-.48.05-.22-.11-.93-.34-1.77-1.09-.65-.58-1.09-1.3-1.22-1.52-.13-.22-.01-.34.1-.45.1-.1.22-.26.33-.39.11-.13.15-.22.22-.37.07-.15.04-.28-.02-.39-.06-.11-.5-1.2-.68-1.64-.18-.43-.36-.37-.5-.38h-.43c-.15 0-.39.06-.59.28-.2.22-.78.76-.78 1.85s.8 2.15.91 2.3c.11.15 1.57 2.4 3.8 3.36.53.23.94.36 1.27.46.53.17 1.02.14 1.4.09.43-.06 1.3-.53 1.48-1.04.18-.51.18-.95.13-1.04-.05-.09-.2-.15-.42-.26Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+function AnnouncementIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path
+        d="M4.5 13.4h2.2l8.7 4.2V6.4l-8.7 4.2H4.5a2 2 0 0 0-2 2v.8a2 2 0 0 0 2 2Zm3.1 1.35v3.05a1.5 1.5 0 0 0 1.5 1.5h.7a1.5 1.5 0 0 0 1.42-1.98l-.4-1.2m6.8-6.85 2.15-2.15m-.75 6.38h3.05m-4.45 4.23 2.15 2.15"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+      />
+    </svg>
   );
 }
 
