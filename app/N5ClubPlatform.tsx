@@ -1551,13 +1551,17 @@ function BusinessScreen({
 
 function ConfirmationScreen({ onReset, type }: { onReset: () => void; type: SubmissionType }) {
   const isCreator = type === "creator";
+  const visualSrc = isCreator ? "/n5club-welcome-card.png" : "/n5club-business-partner.png";
+  const visualAlt = isCreator
+    ? "Welcome card for N°5 CLUB"
+    : "N°5 CLUB business partner welcome on a laptop";
 
   return (
     <section className="confirmation-screen">
       <img
-        alt=""
+        alt={visualAlt}
         className="confirmation-visual"
-        src="/n5club-welcome-card.png"
+        src={visualSrc}
       />
       <div className={isCreator ? "confirmation-copy creator-confirmation-copy" : "confirmation-copy"}>
         <img alt="Nº5 CLUB" className="confirmation-logo" src="/n5club-wordmark.png" />
