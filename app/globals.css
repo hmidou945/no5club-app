@@ -1591,9 +1591,9 @@ a:focus-visible {
     display: grid;
     grid-template-columns: 1.18fr 0.82fr;
     grid-template-rows: repeat(2, minmax(0, 1fr));
-    width: min(82vw, 300px);
+    width: min(88vw, 324px);
     aspect-ratio: 1.5 / 1;
-    margin: 0 auto 14px;
+    margin: 0 auto 17px;
     gap: 7px;
   }
 
@@ -1610,8 +1610,8 @@ a:focus-visible {
   }
 
   .entry-actions {
-    gap: 10px;
-    margin-top: 18px;
+    gap: 11px;
+    margin-top: 20px;
   }
 
   .entry-logo-large {
@@ -1619,26 +1619,26 @@ a:focus-visible {
   }
 
   .entry-screen h1 {
-    max-width: 340px;
-    margin-top: 10px;
-    font-size: clamp(27px, 8vw, 32px);
-    line-height: 0.98;
+    max-width: 326px;
+    margin-top: 11px;
+    font-size: clamp(25px, 7.35vw, 29px);
+    line-height: 1.01;
   }
 
   .entry-screen .subtitle {
     max-width: 330px;
-    margin-top: 8px;
+    margin-top: 9px;
     font-size: 14px;
     line-height: 1.32;
   }
 
   .choice-card {
-    min-height: 61px;
-    padding: 12px 18px;
+    min-height: 64px;
+    padding: 13px 19px;
   }
 
   .choice-card strong {
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .choice-card span {
