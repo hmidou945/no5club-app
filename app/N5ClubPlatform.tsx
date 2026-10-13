@@ -30,6 +30,7 @@ type CreatorForm = {
   dateOfBirth: string;
   location: string;
   nationality: string;
+  culturalBackground: string[];
   socialHandles: Record<string, string>;
   followers: string;
   avgStoryViews: string;
@@ -109,13 +110,13 @@ const creatorSteps = [
   {
     eyebrow: "6 / 8",
     title: "Your social media insights",
-    helper: "Keep your profile up to date.",
+    helper: "Keep your profile up to date. Upload screenshots only if available.",
     kind: "insights",
   },
   {
     eyebrow: "7 / 8",
     title: "Your rates",
-    helper: "Upload your current rate card.",
+    helper: "Add your main rates manually, or upload a rate card if available.",
     kind: "rates",
   },
   {
@@ -135,6 +136,21 @@ const creatorSteps = [
     ],
     selected: [],
   },
+] as const;
+
+const culturalBackgroundOptions = [
+  "European",
+  "Arab / Middle Eastern",
+  "North African",
+  "Sub-Saharan African",
+  "South Asian",
+  "East Asian",
+  "Southeast Asian",
+  "Central Asian",
+  "Latina / Latin American",
+  "Turkish",
+  "Mixed Heritage",
+  "Other",
 ] as const;
 
 const businessCategories = [
@@ -216,6 +232,7 @@ function createInitialCreatorForm(): CreatorForm {
     dateOfBirth: "",
     location: "",
     nationality: "",
+    culturalBackground: [],
     socialHandles: {
       Instagram: "",
       TikTok: "",
@@ -556,6 +573,7 @@ export function N5ClubPlatform() {
         date_of_birth: creatorForm.dateOfBirth,
         location: creatorForm.location,
         nationality: creatorForm.nationality,
+        cultural_background: creatorForm.culturalBackground,
         creator_types: creatorSelections[0] ?? [],
         interests: creatorSelections[1] ?? [],
         platforms: selectedPlatforms,
@@ -638,10 +656,8 @@ export function N5ClubPlatform() {
       if (!creatorForm.engagementRate.trim()) return "Please enter your engagement rate.";
       if (!creatorForm.audienceGender.female.trim()) return "Please enter your female audience percentage.";
       if (!creatorForm.audienceGender.male.trim()) return "Please enter your male audience percentage.";
-      if (insightFiles.length === 0) return "Please upload your social media insights.";
     }
     if (step.kind === "rates") {
-      if (!rateCardFile) return "Please upload your rate card.";
       if (rateCardExtractionState === "extracting") {
         return "Please wait until the rate card review is complete.";
       }
@@ -651,7 +667,7 @@ export function N5ClubPlatform() {
         !creatorForm.rateCard.instagramPost.trim() &&
         !creatorForm.rateCard.packageRate.trim()
       ) {
-        return "Please confirm at least one rate from your rate card.";
+        return "Please confirm at least one main rate.";
       }
     }
     if (step.kind === "collaborations" && selected.length === 0) {
@@ -1255,6 +1271,10 @@ function CreatorStepScreen({
             onChange={(value) => onUpdateCreator("nationality", value)}
             value={creatorForm.nationality}
           />
+          <CulturalBackgroundSelect
+            onChange={(value) => onUpdateCreator("culturalBackground", value)}
+            value={creatorForm.culturalBackground}
+          />
           <div>
             <p className="field-label">Profile photo</p>
             <label className="upload-tile photo-upload">
@@ -1718,6 +1738,70 @@ function NationalitySelect({
   );
 }
 
+function CulturalBackgroundSelect({
+  onChange,
+  value,
+}: {
+  onChange: (value: string[]) => void;
+  value: string[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  function toggleOption(option: string) {
+    onChange(value.includes(option)
+      ? value.filter((item) => item !== option)
+      : [...value, option]);
+  }
+
+  return (
+    <div className="mobile-field cultural-background-field">
+      <span>Cultural Background</span>
+      <p className="field-helper">Select all that apply.</p>
+      <div className="multi-select-shell">
+        <button
+          aria-expanded={isOpen}
+          aria-haspopup="listbox"
+          className="multi-select-trigger"
+          onClick={() => setIsOpen((current) => !current)}
+          type="button"
+        >
+          <span>{value.length ? value.join(", ") : "Select cultural background"}</span>
+        </button>
+        {isOpen && (
+          <div className="multi-select-menu" role="listbox" aria-multiselectable="true">
+            {culturalBackgroundOptions.map((option) => (
+              <button
+                aria-selected={value.includes(option)}
+                className="multi-select-option"
+                key={option}
+                onClick={() => toggleOption(option)}
+                role="option"
+                type="button"
+              >
+                <span className={value.includes(option) ? "check-mark checked" : "check-mark"} />
+                <span>{option}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {value.length > 0 && (
+        <div className="multi-select-tags">
+          {value.map((option) => (
+            <button
+              key={option}
+              onClick={() => toggleOption(option)}
+              type="button"
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CountryFlag({ code }: { code: string }) {
   return (
     <img
@@ -1801,11 +1885,11 @@ function InsightsFields({
           onChange={(event) => onInsightFilesChange(Array.from(event.target.files ?? []))}
           type="file"
         />
-        <strong>UPLOAD INSIGHTS</strong>
+        <strong>UPLOAD INSIGHTS (OPTIONAL)</strong>
         <span>
           {insightFileNames.length
             ? `${insightFileNames.length} file${insightFileNames.length > 1 ? "s" : ""} added`
-            : "PNG, JPG, WEBP or PDF"}
+            : "Optional PNG, JPG, WEBP or PDF"}
         </span>
       </label>
     </div>
@@ -1846,66 +1930,64 @@ function RatesFields({
           type="file"
         />
         <strong>
-          {isExtracting ? "EXTRACTING RATES..." : rateCardName ? "RATE CARD ADDED" : "UPLOAD RATE CARD"}
+          {isExtracting ? "EXTRACTING RATES..." : rateCardName ? "RATE CARD ADDED" : "UPLOAD RATE CARD (OPTIONAL)"}
         </strong>
-        <span>{rateCardName || "PDF, PNG, JPG or WEBP"}</span>
+        <span>{rateCardName || "Optional PDF, PNG, JPG or WEBP"}</span>
       </label>
       <p className="muted-note">
-        Upload your complete current rate card. We keep the original file and prefill rates when possible.
+        You can upload a complete rate card, or enter your main rates manually below.
       </p>
       {rateCardExtractionMessage && (
         <p className={`rate-extraction-status ${rateCardExtractionState}`}>
           {rateCardExtractionMessage}
         </p>
       )}
-      {rateCardName && (
-        <div className="rate-review-card">
-          <div>
-            <p className="field-label">Rate card review</p>
-            <span>
-              Confirm the main rates we should index for admin search. Keep blank if a line does not apply.
-            </span>
-          </div>
-          <div className="rate-review-grid">
-            <FormField
-              label="Currency"
-              onChange={(value) => updateRateCard("currency", value)}
-              placeholder="AED"
-              value={creatorForm.rateCard.currency}
-            />
-            <FormField
-              label="Story"
-              onChange={(value) => updateRateCard("instagramStory", value)}
-              placeholder="e.g. 1,500"
-              value={creatorForm.rateCard.instagramStory}
-            />
-            <FormField
-              label="Reel"
-              onChange={(value) => updateRateCard("instagramReel", value)}
-              placeholder="e.g. 3,500"
-              value={creatorForm.rateCard.instagramReel}
-            />
-            <FormField
-              label="Post"
-              onChange={(value) => updateRateCard("instagramPost", value)}
-              placeholder="e.g. 2,500"
-              value={creatorForm.rateCard.instagramPost}
-            />
-            <FormField
-              label="Package"
-              onChange={(value) => updateRateCard("packageRate", value)}
-              placeholder="e.g. 7,500"
-              value={creatorForm.rateCard.packageRate}
-            />
-          </div>
-          <TextAreaField
-            label="Rate notes"
-            onChange={(value) => updateRateCard("notes", value)}
-            placeholder="Usage rights, bundles, travel fees, or anything visible on the card."
-            value={creatorForm.rateCard.notes}
+      <div className="rate-review-card">
+        <div>
+          <p className="field-label">Main rates</p>
+          <span>
+            Confirm the main rates we should index for admin search. Keep blank if a line does not apply.
+          </span>
+        </div>
+        <div className="rate-review-grid">
+          <FormField
+            label="Currency"
+            onChange={(value) => updateRateCard("currency", value)}
+            placeholder="AED"
+            value={creatorForm.rateCard.currency}
+          />
+          <FormField
+            label="Story"
+            onChange={(value) => updateRateCard("instagramStory", value)}
+            placeholder="e.g. 1,500"
+            value={creatorForm.rateCard.instagramStory}
+          />
+          <FormField
+            label="Reel"
+            onChange={(value) => updateRateCard("instagramReel", value)}
+            placeholder="e.g. 3,500"
+            value={creatorForm.rateCard.instagramReel}
+          />
+          <FormField
+            label="Post"
+            onChange={(value) => updateRateCard("instagramPost", value)}
+            placeholder="e.g. 2,500"
+            value={creatorForm.rateCard.instagramPost}
+          />
+          <FormField
+            label="Package"
+            onChange={(value) => updateRateCard("packageRate", value)}
+            placeholder="e.g. 7,500"
+            value={creatorForm.rateCard.packageRate}
           />
         </div>
-      )}
+        <TextAreaField
+          label="Rate notes"
+          onChange={(value) => updateRateCard("notes", value)}
+          placeholder="Usage rights, bundles, travel fees, or anything visible on the card."
+          value={creatorForm.rateCard.notes}
+        />
+      </div>
     </div>
   );
 }

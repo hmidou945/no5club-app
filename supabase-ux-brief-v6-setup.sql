@@ -2,7 +2,8 @@ alter table public.creator_applications
 add column if not exists profile_photo_path text,
 add column if not exists status text default 'new',
 add column if not exists internal_notes text,
-add column if not exists date_of_birth date;
+add column if not exists date_of_birth date,
+add column if not exists cultural_background text[];
 
 alter table public.creator_applications
 add column if not exists rate_card_path text,

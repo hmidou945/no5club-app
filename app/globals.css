@@ -681,6 +681,128 @@ button {
   background: #f3f2ef;
 }
 
+.field-helper {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.multi-select-shell {
+  position: relative;
+}
+
+.multi-select-trigger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 48px;
+  width: 100%;
+  border: 1px solid #e2ded6;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  padding: 0 18px;
+  text-align: left;
+}
+
+.multi-select-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multi-select-trigger::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.multi-select-trigger:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(198, 178, 127, 0.18);
+  outline: none;
+}
+
+.multi-select-menu {
+  position: absolute;
+  z-index: 18;
+  top: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  width: 100%;
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid #d8cfbd;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 18px 42px rgba(18, 18, 18, 0.16);
+  padding: 8px;
+}
+
+.multi-select-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 42px;
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  gap: 11px;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.multi-select-option:hover,
+.multi-select-option[aria-selected="true"] {
+  background: #f3f2ef;
+}
+
+.check-mark {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1px solid #d8cfbd;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.check-mark.checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.check-mark.checked::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  border-right: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(45deg) translateY(-1px);
+}
+
+.multi-select-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.multi-select-tags button {
+  min-height: 34px;
+  border: 1px solid #e2ded6;
+  border-radius: 999px;
+  background: #f3f2ef;
+  color: var(--ink);
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .flag-badge {
   position: relative;
   display: inline-block;
@@ -971,7 +1093,7 @@ button {
 
 .audience-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
