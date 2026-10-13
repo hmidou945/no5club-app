@@ -31,6 +31,7 @@ type CreatorForm = {
   location: string;
   nationality: string;
   culturalBackground: string[];
+  languages: string[];
   socialHandles: Record<string, string>;
   followers: string;
   avgStoryViews: string;
@@ -153,6 +154,25 @@ const culturalBackgroundOptions = [
   "Other",
 ] as const;
 
+const languageOptions = [
+  "English",
+  "French",
+  "Arabic",
+  "Spanish",
+  "Italian",
+  "German",
+  "Russian",
+  "Portuguese",
+  "Turkish",
+  "Hindi",
+  "Urdu",
+  "Mandarin Chinese",
+  "Japanese",
+  "Korean",
+  "Tagalog",
+  "Other",
+] as const;
+
 const businessCategories = [
   "Aesthetic Clinic",
   "Health Clinic",
@@ -233,6 +253,7 @@ function createInitialCreatorForm(): CreatorForm {
     location: "",
     nationality: "",
     culturalBackground: [],
+    languages: [],
     socialHandles: {
       Instagram: "",
       TikTok: "",
@@ -574,6 +595,7 @@ export function N5ClubPlatform() {
         location: creatorForm.location,
         nationality: creatorForm.nationality,
         cultural_background: creatorForm.culturalBackground,
+        languages: creatorForm.languages,
         creator_types: creatorSelections[0] ?? [],
         interests: creatorSelections[1] ?? [],
         platforms: selectedPlatforms,
@@ -1275,6 +1297,10 @@ function CreatorStepScreen({
             onChange={(value) => onUpdateCreator("culturalBackground", value)}
             value={creatorForm.culturalBackground}
           />
+          <LanguagesSelect
+            onChange={(value) => onUpdateCreator("languages", value)}
+            value={creatorForm.languages}
+          />
           <div>
             <p className="field-label">Profile photo</p>
             <label className="upload-tile photo-upload">
@@ -1699,7 +1725,7 @@ function NationalitySelect({
               value={query}
             />
             <button
-              className="nationality-option"
+              className="nationality-option no-icon"
               onClick={() => {
                 onChange("");
                 setIsOpen(false);
@@ -1707,7 +1733,6 @@ function NationalitySelect({
               role="option"
               type="button"
             >
-              <span className="flag-placeholder" />
               Select your nationality
             </button>
             {filteredCountries.map((country) => (
@@ -1770,6 +1795,70 @@ function CulturalBackgroundSelect({
         {isOpen && (
           <div className="multi-select-menu" role="listbox" aria-multiselectable="true">
             {culturalBackgroundOptions.map((option) => (
+              <button
+                aria-selected={value.includes(option)}
+                className="multi-select-option"
+                key={option}
+                onClick={() => toggleOption(option)}
+                role="option"
+                type="button"
+              >
+                <span className={value.includes(option) ? "check-mark checked" : "check-mark"} />
+                <span>{option}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {value.length > 0 && (
+        <div className="multi-select-tags">
+          {value.map((option) => (
+            <button
+              key={option}
+              onClick={() => toggleOption(option)}
+              type="button"
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LanguagesSelect({
+  onChange,
+  value,
+}: {
+  onChange: (value: string[]) => void;
+  value: string[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  function toggleOption(option: string) {
+    onChange(value.includes(option)
+      ? value.filter((item) => item !== option)
+      : [...value, option]);
+  }
+
+  return (
+    <div className="mobile-field language-field">
+      <span>Languages</span>
+      <p className="field-helper">Select all that apply.</p>
+      <div className="multi-select-shell">
+        <button
+          aria-expanded={isOpen}
+          aria-haspopup="listbox"
+          className="multi-select-trigger"
+          onClick={() => setIsOpen((current) => !current)}
+          type="button"
+        >
+          <span>{value.length ? value.join(", ") : "Select languages"}</span>
+        </button>
+        {isOpen && (
+          <div className="multi-select-menu" role="listbox" aria-multiselectable="true">
+            {languageOptions.map((option) => (
               <button
                 aria-selected={value.includes(option)}
                 className="multi-select-option"

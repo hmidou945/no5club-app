@@ -24,6 +24,7 @@ type CreatorApplication = {
   location: string | null;
   nationality?: string | null;
   cultural_background?: string[] | null;
+  languages?: string[] | null;
   creator_types: string[] | null;
   interests: string[] | null;
   platforms: string[] | null;
@@ -637,6 +638,7 @@ function filterCreators(
       creator.location,
       creator.nationality,
       ...(creator.cultural_background ?? []),
+      ...(creator.languages ?? []),
       creator.internal_notes,
       ...(creator.creator_types ?? []),
       ...(creator.interests ?? []),
@@ -695,6 +697,7 @@ function getCreatorFacetTokens(creator: CreatorApplication) {
     creator.location ? `Location: ${creator.location}` : "",
     creator.nationality ? `Nationality: ${creator.nationality}` : "",
     ...(creator.cultural_background ?? []).map((value) => `Cultural Background: ${value}`),
+    ...(creator.languages ?? []).map((value) => `Language: ${value}`),
     ...(creator.creator_types ?? []).map((value) => `Type: ${value}`),
     ...(creator.interests ?? []).map((value) => `Interest: ${value}`),
     ...(creator.collaboration_types ?? []).map((value) => `Collab: ${value}`),
@@ -740,6 +743,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           "Location",
           "Nationality",
           "Cultural Background",
+          "Languages",
           "Types",
           "Interests",
           "Platforms",
@@ -772,6 +776,7 @@ function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessReques
           creator.location ?? "",
           creator.nationality ?? "",
           formatListForCsv(creator.cultural_background ?? null),
+          formatListForCsv(creator.languages ?? null),
           formatListForCsv(creator.creator_types),
           formatListForCsv(creator.interests),
           formatListForCsv(creator.platforms),
@@ -952,6 +957,7 @@ function CreatorDetail({
             <DetailField label="Location" value={creator.location || "-"} />
             <DetailField label="Nationality" value={creator.nationality || "-"} />
             <DetailField label="Cultural Background" value={formatList(creator.cultural_background ?? null)} />
+            <DetailField label="Languages" value={formatList(creator.languages ?? null)} />
           </div>
         </div>
       </div>

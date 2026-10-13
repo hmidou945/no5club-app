@@ -650,6 +650,10 @@ button {
   text-align: left;
 }
 
+.nationality-option.no-icon {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .nationality-option em {
   color: var(--muted);
   font-size: 12px;
