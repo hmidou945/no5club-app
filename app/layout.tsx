@@ -16,8 +16,11 @@ export const metadata: Metadata = {
   title: "Nº5 CLUB - Member Platform",
   description: "Creator and business onboarding platform for Nº5 CLUB.",
   icons: {
-    icon: "/icon.png",
-    shortcut: "/icon.png",
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/favicon.svg",
     apple: "/apple-icon.png",
   },
 };
