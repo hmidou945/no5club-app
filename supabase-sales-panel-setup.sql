@@ -352,6 +352,55 @@ begin
 end;
 $$;
 
+create or replace function public.sales_audit_lead_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  actor uuid := public.sales_current_profile_id();
+  changes jsonb := '{}'::jsonb;
+begin
+  if new.category is distinct from old.category then
+    changes := changes || jsonb_build_object('category', jsonb_build_object('from', old.category, 'to', new.category));
+  end if;
+
+  if new.status is distinct from old.status then
+    changes := changes || jsonb_build_object('status', jsonb_build_object('from', old.status, 'to', new.status));
+  end if;
+
+  if new.priority is distinct from old.priority then
+    changes := changes || jsonb_build_object('priority', jsonb_build_object('from', old.priority, 'to', new.priority));
+  end if;
+
+  if new.next_follow_up_at is distinct from old.next_follow_up_at then
+    changes := changes || jsonb_build_object(
+      'next_follow_up_at',
+      jsonb_build_object('from', old.next_follow_up_at, 'to', new.next_follow_up_at)
+    );
+  end if;
+
+  if new.meeting_at is distinct from old.meeting_at then
+    changes := changes || jsonb_build_object('meeting_at', jsonb_build_object('from', old.meeting_at, 'to', new.meeting_at));
+  end if;
+
+  if new.meeting_details is distinct from old.meeting_details then
+    changes := changes || jsonb_build_object(
+      'meeting_details',
+      jsonb_build_object('from', old.meeting_details, 'to', new.meeting_details)
+    );
+  end if;
+
+  if changes <> '{}'::jsonb then
+    insert into public.sales_audit_log (actor_id, action, entity_type, entity_id, details)
+    values (actor, 'update_lead', 'sales_lead', new.id, changes);
+  end if;
+
+  return new;
+end;
+$$;
+
 create or replace function public.sales_claim_lead(p_lead_id uuid)
 returns public.sales_leads
 language plpgsql
@@ -689,6 +738,11 @@ drop trigger if exists sales_leads_before_insert_update on public.sales_leads;
 create trigger sales_leads_before_insert_update
 before insert or update on public.sales_leads
 for each row execute function public.sales_lead_before_insert_update();
+
+drop trigger if exists sales_leads_audit_changes on public.sales_leads;
+create trigger sales_leads_audit_changes
+after update on public.sales_leads
+for each row execute function public.sales_audit_lead_change();
 
 drop trigger if exists sales_reminders_touch_updated_at on public.sales_reminders;
 create trigger sales_reminders_touch_updated_at

@@ -165,6 +165,57 @@ type LeadPriority = (typeof leadPriorities)[number];
 type ActivityType = (typeof activityTypes)[number];
 type ActivityOutcome = (typeof activityOutcomes)[number];
 
+const quickActivityActions: Array<{
+  followUpChoice: string;
+  followUpStatus: string;
+  label: string;
+  outcome: ActivityOutcome;
+  type: ActivityType;
+}> = [
+  {
+    followUpChoice: "5",
+    followUpStatus: "Follow-up Needed",
+    label: "Log Call",
+    outcome: "Interested",
+    type: "Call Completed",
+  },
+  {
+    followUpChoice: "5",
+    followUpStatus: "Follow-up Needed",
+    label: "Log WhatsApp",
+    outcome: "Interested",
+    type: "WhatsApp Sent",
+  },
+  {
+    followUpChoice: "5",
+    followUpStatus: "Follow-up Needed",
+    label: "Log Email",
+    outcome: "No Response",
+    type: "Email Sent",
+  },
+  {
+    followUpChoice: "7",
+    followUpStatus: "Meeting Scheduled",
+    label: "Add Meeting",
+    outcome: "Meeting Needed",
+    type: "Meeting Scheduled",
+  },
+  {
+    followUpChoice: "none",
+    followUpStatus: "Note",
+    label: "Add Note",
+    outcome: "Other",
+    type: "Other",
+  },
+  {
+    followUpChoice: "7",
+    followUpStatus: "Proposal Sent",
+    label: "Mark Proposal Sent",
+    outcome: "Interested",
+    type: "Proposal Sent",
+  },
+];
+
 const roleLabels: Record<SalesRole, string> = {
   founder_admin: "Founder / Admin",
   sales_manager: "Sales Manager",
@@ -1326,19 +1377,24 @@ function ActivityLogger({
             Record each contact using structured fields and a short note. History is appended, not overwritten.
           </p>
         </div>
-        <button
-          className="h-10 border border-[#d8d2c7] px-4 text-xs font-bold uppercase tracking-[0.12em] disabled:opacity-50"
-          disabled={!canEdit || saving}
-          onClick={() => {
-            setActivityType("Proposal Sent");
-            setOutcome("Interested");
-            setFollowUpChoice("7");
-            setFollowUpStatus("Proposal Sent");
-          }}
-          type="button"
-        >
-          Mark Proposal Sent
-        </button>
+        <div className="flex max-w-[520px] flex-wrap justify-end gap-2">
+          {quickActivityActions.map((action) => (
+            <button
+              className="h-10 border border-[#d8d2c7] px-3 text-xs font-bold uppercase tracking-[0.1em] disabled:opacity-50"
+              disabled={!canEdit || saving}
+              key={action.label}
+              onClick={() => {
+                setActivityType(action.type);
+                setOutcome(action.outcome);
+                setFollowUpChoice(action.followUpChoice);
+                setFollowUpStatus(action.followUpStatus);
+              }}
+              type="button"
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <fieldset className="mt-5 grid grid-cols-2 gap-3 max-[780px]:grid-cols-1" disabled={!canEdit}>
