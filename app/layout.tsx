@@ -15,13 +15,21 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Nº5 CLUB - Member Platform",
   description: "Creator and business onboarding platform for Nº5 CLUB.",
+  applicationName: "Nº5 CLUB",
+  manifest: "/site.webmanifest",
   icons: {
     icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/icon.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.svg?v=4", type: "image/svg+xml" },
+      { url: "/n5club-icon-192.png?v=4", sizes: "192x192", type: "image/png" },
+      { url: "/n5club-icon-512.png?v=4", sizes: "512x512", type: "image/png" },
     ],
-    shortcut: "/favicon.svg",
-    apple: "/apple-icon.png",
+    shortcut: [{ url: "/favicon.svg?v=4", type: "image/svg+xml" }],
+    apple: [{ url: "/n5club-apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: {
+    title: "Nº5 CLUB",
+    capable: true,
+    statusBarStyle: "default",
   },
 };
 
