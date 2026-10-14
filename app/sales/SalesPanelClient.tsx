@@ -847,11 +847,12 @@ function DashboardView({
 }) {
   return (
     <section className="mt-6 grid gap-5">
-      <div className="grid grid-cols-4 gap-3 max-[980px]:grid-cols-2 max-[560px]:grid-cols-1">
+      <div className="grid grid-cols-5 gap-3 max-[1120px]:grid-cols-3 max-[760px]:grid-cols-2 max-[560px]:grid-cols-1">
         <StatCard label="Due today" value={dashboard.dueToday.length} />
         <StatCard label="Overdue" value={dashboard.overdue.length} tone={dashboard.overdue.length ? "red" : "default"} />
         <StatCard label="Meetings" value={dashboard.upcomingMeetings.length} />
         <StatCard label="New / unassigned" value={dashboard.unassigned.length} />
+        <StatCard label="Current clients" value={dashboard.currentClients.length} />
       </div>
 
       <div className="grid grid-cols-[1.05fr_0.95fr] gap-5 max-[1050px]:grid-cols-1">
@@ -909,6 +910,27 @@ function DashboardView({
           </p>
         </Panel>
 
+        <Panel title="Current clients / Existing accounts">
+          <div className="grid gap-3">
+            {dashboard.currentClients.slice(0, 8).map((lead) => (
+              <button
+                className="grid gap-1 border border-[#e8e3da] bg-white p-4 text-left"
+                key={lead.id}
+                onClick={() => onSelectLead(lead.id)}
+                type="button"
+              >
+                <span className="text-sm font-bold">{lead.business_name}</span>
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+                  {lead.status} · {lead.location || "No location"} · {ownerName(lead.assigned_to, data.profiles)}
+                </span>
+              </button>
+            ))}
+            {dashboard.currentClients.length === 0 && <EmptyState text="No current clients listed yet." />}
+          </div>
+        </Panel>
+      </div>
+
+      <div className="grid gap-5">
         <Panel title={canSeeTeam ? "Team activity" : "Recently contacted"}>
           <div className="grid gap-3">
             {dashboard.recentActivities.slice(0, 10).map((activity) => {
@@ -1571,36 +1593,13 @@ function AdminSalesView({
 
           <div className="mt-4 grid gap-3">
             {profiles.map((employee) => (
-              <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border border-[#e8e3da] bg-white p-4 max-[680px]:grid-cols-1" key={employee.id}>
-                <InitialsBadge initials={employee.initials || makeInitials(employee.full_name)} />
-                <div>
-                  <p className="font-bold">{employee.full_name}</p>
-                  <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
-                    {employee.email} · {roleLabels[employee.role]} · {employee.active ? "Active" : "Inactive"}
-                  </p>
-                  {employee.can_reassign_leads && <p className="mt-1 text-xs text-[#6f6f6f]">Reassignment rights enabled</p>}
-                </div>
-                {canManageUsers && (
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      className="h-9 border border-[#d8d2c7] px-3 text-xs font-bold disabled:opacity-50"
-                      disabled={saving === `employee-${employee.id}`}
-                      onClick={() => onUpdateEmployee(employee.id, { active: !employee.active })}
-                      type="button"
-                    >
-                      {employee.active ? "Deactivate" : "Reactivate"}
-                    </button>
-                    <button
-                      className="h-9 border border-[#d8d2c7] px-3 text-xs font-bold disabled:opacity-50"
-                      disabled={saving === `employee-${employee.id}`}
-                      onClick={() => onUpdateEmployee(employee.id, { can_reassign_leads: !employee.can_reassign_leads })}
-                      type="button"
-                    >
-                      {employee.can_reassign_leads ? "Remove reassignment" : "Allow reassignment"}
-                    </button>
-                  </div>
-                )}
-              </div>
+              <EmployeeAccountRow
+                canManageUsers={canManageUsers}
+                employee={employee}
+                key={employee.id}
+                onUpdateEmployee={onUpdateEmployee}
+                saving={saving === `employee-${employee.id}`}
+              />
             ))}
           </div>
         </Panel>
@@ -1646,6 +1645,104 @@ function AdminSalesView({
         </Panel>
       </div>
     </section>
+  );
+}
+
+function EmployeeAccountRow({
+  canManageUsers,
+  employee,
+  onUpdateEmployee,
+  saving,
+}: {
+  canManageUsers: boolean;
+  employee: SalesProfile;
+  onUpdateEmployee: (id: string, patch: Partial<SalesProfile>) => void;
+  saving: boolean;
+}) {
+  const [canReassignLeads, setCanReassignLeads] = useState(employee.can_reassign_leads);
+  const [fullName, setFullName] = useState(employee.full_name);
+  const [role, setRole] = useState<SalesRole>(employee.role);
+
+  useEffect(() => {
+    setCanReassignLeads(employee.can_reassign_leads);
+    setFullName(employee.full_name);
+    setRole(employee.role);
+  }, [employee]);
+
+  const normalizedName = fullName.trim();
+  const hasProfileChanges =
+    normalizedName !== employee.full_name ||
+    role !== employee.role ||
+    canReassignLeads !== employee.can_reassign_leads;
+
+  if (!canManageUsers) {
+    return (
+      <div className="grid grid-cols-[auto_1fr] items-center gap-3 border border-[#e8e3da] bg-white p-4 max-[680px]:grid-cols-1">
+        <InitialsBadge initials={employee.initials || makeInitials(employee.full_name)} />
+        <div>
+          <p className="font-bold">{employee.full_name}</p>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+            {employee.email} · {roleLabels[employee.role]} · {employee.active ? "Active" : "Inactive"}
+          </p>
+          {employee.can_reassign_leads && <p className="mt-1 text-xs text-[#6f6f6f]">Reassignment rights enabled</p>}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-[auto_1fr_auto] gap-3 border border-[#e8e3da] bg-white p-4 max-[900px]:grid-cols-1">
+      <InitialsBadge initials={employee.initials || makeInitials(employee.full_name)} />
+      <div className="grid gap-3">
+        <div>
+          <p className="font-bold">{employee.email}</p>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+            {employee.active ? "Active" : "Inactive"} · Identity email is kept read-only
+          </p>
+        </div>
+        <div className="grid grid-cols-[1fr_0.9fr] gap-3 max-[720px]:grid-cols-1">
+          <TextField label="Full name" value={fullName} onChange={setFullName} />
+          <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+            Role
+            <select className="field-control rounded-none bg-white" onChange={(event) => setRole(event.target.value as SalesRole)} value={role}>
+              {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="flex items-center gap-3 text-sm font-semibold">
+          <input
+            checked={canReassignLeads}
+            className="h-4 w-4"
+            onChange={(event) => setCanReassignLeads(event.target.checked)}
+            type="checkbox"
+          />
+          Can reassign leads
+        </label>
+      </div>
+      <div className="flex flex-col gap-2 max-[900px]:flex-row max-[900px]:flex-wrap">
+        <button
+          className="h-9 bg-[#121212] px-3 text-xs font-bold text-white disabled:opacity-50"
+          disabled={!hasProfileChanges || !normalizedName || saving}
+          onClick={() => onUpdateEmployee(employee.id, {
+            can_reassign_leads: canReassignLeads,
+            full_name: normalizedName,
+            initials: makeInitials(normalizedName),
+            role,
+          })}
+          type="button"
+        >
+          Save profile
+        </button>
+        <button
+          className="h-9 border border-[#d8d2c7] px-3 text-xs font-bold disabled:opacity-50"
+          disabled={saving}
+          onClick={() => onUpdateEmployee(employee.id, { active: !employee.active })}
+          type="button"
+        >
+          {employee.active ? "Deactivate" : "Reactivate"}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -1875,8 +1972,12 @@ function buildDashboard(data: SalesData, profile: SalesProfile | null, canSeeTea
   const upcomingMeetings = visibleLeads
     .filter((lead) => lead.meeting_at && new Date(lead.meeting_at) >= startOfToday())
     .sort((a, b) => new Date(a.meeting_at ?? "").getTime() - new Date(b.meeting_at ?? "").getTime());
+  const currentClients = visibleLeads.filter((lead) =>
+    lead.category === "Current Clients / Existing Accounts" || lead.status === "Won",
+  );
 
   return {
+    currentClients,
     dueToday,
     overdue,
     personalLeads: data.leads.filter((lead) => lead.assigned_to === profile?.id),

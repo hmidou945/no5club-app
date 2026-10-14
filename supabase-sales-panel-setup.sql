@@ -284,6 +284,63 @@ begin
 end;
 $$;
 
+create or replace function public.sales_audit_profile_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  actor uuid := public.sales_current_profile_id();
+  changes jsonb := '{}'::jsonb;
+begin
+  if tg_op = 'INSERT' then
+    insert into public.sales_audit_log (actor_id, action, entity_type, entity_id, details)
+    values (
+      actor,
+      'create_employee_profile',
+      'sales_profile',
+      new.id,
+      jsonb_build_object(
+        'email', new.email,
+        'full_name', new.full_name,
+        'role', new.role,
+        'can_reassign_leads', new.can_reassign_leads,
+        'active', new.active
+      )
+    );
+
+    return new;
+  end if;
+
+  if new.full_name is distinct from old.full_name then
+    changes := changes || jsonb_build_object('full_name', jsonb_build_object('from', old.full_name, 'to', new.full_name));
+  end if;
+
+  if new.role is distinct from old.role then
+    changes := changes || jsonb_build_object('role', jsonb_build_object('from', old.role, 'to', new.role));
+  end if;
+
+  if new.can_reassign_leads is distinct from old.can_reassign_leads then
+    changes := changes || jsonb_build_object(
+      'can_reassign_leads',
+      jsonb_build_object('from', old.can_reassign_leads, 'to', new.can_reassign_leads)
+    );
+  end if;
+
+  if new.active is distinct from old.active then
+    changes := changes || jsonb_build_object('active', jsonb_build_object('from', old.active, 'to', new.active));
+  end if;
+
+  if changes <> '{}'::jsonb then
+    insert into public.sales_audit_log (actor_id, action, entity_type, entity_id, details)
+    values (actor, 'update_employee_profile', 'sales_profile', new.id, changes);
+  end if;
+
+  return new;
+end;
+$$;
+
 create or replace function public.sales_lead_before_insert_update()
 returns trigger
 language plpgsql
@@ -733,6 +790,11 @@ drop trigger if exists sales_profiles_touch_updated_at on public.sales_profiles;
 create trigger sales_profiles_touch_updated_at
 before update on public.sales_profiles
 for each row execute function public.sales_touch_updated_at();
+
+drop trigger if exists sales_profiles_audit_changes on public.sales_profiles;
+create trigger sales_profiles_audit_changes
+after insert or update on public.sales_profiles
+for each row execute function public.sales_audit_profile_change();
 
 drop trigger if exists sales_leads_before_insert_update on public.sales_leads;
 create trigger sales_leads_before_insert_update
