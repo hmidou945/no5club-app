@@ -330,6 +330,12 @@ export function AdminClient() {
             <p className="mt-3 text-sm text-[#6f6f6f]">Signed in as {session.user.email}</p>
           </div>
           <div className="flex gap-3 max-[760px]:mt-6">
+            <a
+              className="inline-flex h-11 items-center border border-[#d8d2c7] px-5 text-sm font-semibold"
+              href="/sales"
+            >
+              Sales panel
+            </a>
             <button className="h-11 border border-[#d8d2c7] px-5 text-sm font-semibold" onClick={refresh}>
               Refresh
             </button>

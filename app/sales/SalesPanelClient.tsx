@@ -319,8 +319,18 @@ export function SalesPanelClient() {
     setError("");
 
     try {
+      const payload = normalizeLeadPayload(leadDraft);
+      const duplicate = findLeadDuplicate(data.leads, payload);
+
+      if (duplicate) {
+        setError(
+          `Potential duplicate detected by ${duplicate.reason}: "${duplicate.lead.business_name}" already exists in the Sales Panel.`,
+        );
+        return;
+      }
+
       const [created] = await insertSupabase<SalesLead>("sales_leads", session.access_token, {
-        ...normalizeLeadPayload(leadDraft),
+        ...payload,
         assigned_to: null,
       });
       setLeadDraft(initialLeadDraft);
@@ -755,6 +765,7 @@ export function SalesPanelClient() {
 
         {activeSection === "admin" && (
           <AdminSalesView
+            activities={data.activities}
             audit={data.audit}
             canManageUsers={canManageUsers}
             canSeeTeam={canSeeTeam}
@@ -1439,6 +1450,7 @@ function ActivitiesView({
 }
 
 function AdminSalesView({
+  activities,
   audit,
   canManageUsers,
   canSeeTeam,
@@ -1448,6 +1460,7 @@ function AdminSalesView({
   profiles,
   saving,
 }: {
+  activities: SalesActivity[];
   audit: SalesAuditLog[];
   canManageUsers: boolean;
   canSeeTeam: boolean;
@@ -1458,6 +1471,7 @@ function AdminSalesView({
   saving: string;
 }) {
   const duplicates = findDuplicateWarnings(leads);
+  const outcomeRows = countByActivityOutcome(activities);
 
   if (!canSeeTeam) {
     return (
@@ -1540,7 +1554,7 @@ function AdminSalesView({
             <ReportBlock title="By employee" rows={countByOwner(leads, profiles)} />
             <ReportBlock title="By category" rows={countBy(leads, "category")} />
             <ReportBlock title="By status" rows={countBy(leads, "status")} />
-            <ReportBlock title="By outcome" rows={[]} empty="Outcomes are visible in the activity feed." />
+            <ReportBlock title="By outcome" rows={outcomeRows} empty="No activity outcomes logged yet." />
           </div>
         </Panel>
       </div>
@@ -2028,6 +2042,53 @@ function countByOwner(leads: SalesLead[], profiles: SalesProfile[]): [string, nu
   return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
 }
 
+function countByActivityOutcome(activities: SalesActivity[]): [string, number][] {
+  const counts = new Map<string, number>();
+  activities.forEach((activity) => {
+    counts.set(activity.outcome, (counts.get(activity.outcome) ?? 0) + 1);
+  });
+  return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+}
+
+function findLeadDuplicate(leads: SalesLead[], payload: ReturnType<typeof normalizeLeadPayload>) {
+  const checks: Array<{
+    reason: string;
+    leadValue: (lead: SalesLead) => string | null;
+    payloadValue: string | null;
+  }> = [
+    {
+      reason: "business name",
+      leadValue: (lead) => lead.business_name,
+      payloadValue: payload.business_name,
+    },
+    {
+      reason: "website",
+      leadValue: (lead) => lead.website,
+      payloadValue: payload.website,
+    },
+    {
+      reason: "email",
+      leadValue: (lead) => lead.email,
+      payloadValue: payload.email,
+    },
+    {
+      reason: "phone",
+      leadValue: (lead) => lead.phone,
+      payloadValue: payload.phone,
+    },
+  ];
+
+  for (const check of checks) {
+    const value = normalizeDuplicateValue(check.payloadValue, check.reason === "phone");
+    if (!value) continue;
+
+    const lead = leads.find((item) => normalizeDuplicateValue(check.leadValue(item), check.reason === "phone") === value);
+    if (lead) return { lead, reason: check.reason };
+  }
+
+  return null;
+}
+
 function findDuplicateWarnings(leads: SalesLead[]) {
   const fields: Array<[keyof SalesLead, string]> = [
     ["business_name", "Business name"],
@@ -2040,8 +2101,7 @@ function findDuplicateWarnings(leads: SalesLead[]) {
   fields.forEach(([field, label]) => {
     const groups = new Map<string, SalesLead[]>();
     leads.forEach((lead) => {
-      const raw = String(lead[field] ?? "").trim().toLowerCase();
-      const value = field === "phone" ? raw.replace(/[^0-9+]/g, "") : raw;
+      const value = normalizeDuplicateValue(lead[field], field === "phone");
       if (!value) return;
       groups.set(value, [...(groups.get(value) ?? []), lead]);
     });
@@ -2053,6 +2113,12 @@ function findDuplicateWarnings(leads: SalesLead[]) {
   });
 
   return warnings.slice(0, 12);
+}
+
+function normalizeDuplicateValue(value: unknown, phone = false) {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (!normalized) return "";
+  return phone ? normalized.replace(/[^0-9+]/g, "") : normalized;
 }
 
 function ownerName(ownerId: string | null, profiles: SalesProfile[]) {

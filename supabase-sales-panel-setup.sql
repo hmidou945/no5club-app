@@ -1,3 +1,8 @@
+-- N5 CLUB Sales Panel setup
+-- Run this script in the Supabase SQL Editor for the same project used by the website.
+-- Then create Auth users for the sales/admin emails and add their emails in sales_profiles.
+-- The default bootstrap profile below is admin@n5club.ae as Founder/Admin.
+
 create extension if not exists pgcrypto;
 
 create table if not exists public.sales_profiles (
@@ -140,6 +145,7 @@ create index if not exists sales_leads_assigned_to_idx on public.sales_leads (as
 create index if not exists sales_leads_status_idx on public.sales_leads (status);
 create index if not exists sales_leads_category_idx on public.sales_leads (category);
 create index if not exists sales_leads_next_follow_up_idx on public.sales_leads (next_follow_up_at);
+create index if not exists sales_leads_business_name_lookup_idx on public.sales_leads (lower(business_name));
 create index if not exists sales_activities_lead_created_idx on public.sales_activities (lead_id, created_at desc);
 create index if not exists sales_reminders_owner_due_idx on public.sales_reminders (assigned_to, due_at);
 create unique index if not exists sales_leads_unique_website
