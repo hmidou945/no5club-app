@@ -1566,9 +1566,9 @@ function CreatorConfirmationScreen({ onReset }: { onReset: () => void }) {
       <div className="creator-success-visual">
         <img
           alt="N°5 CLUB welcome card on sunlit stone steps"
-          src="/n5club-creator-welcome-source.png"
-          width={341}
-          height={737}
+          src="/n5club-creator-welcome.png"
+          width={760}
+          height={911}
         />
       </div>
       <section className="creator-success-content">

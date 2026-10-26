@@ -1376,9 +1376,8 @@ button {
   display: block;
   width: 100%;
   height: 100%;
-  /* Only the photograph at the top of the supplied reference is shown. */
   object-fit: cover;
-  object-position: center top;
+  object-position: center 80%;
 }
 
 .creator-success-content {
