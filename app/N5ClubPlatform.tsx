@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Path = "entry" | "creator" | "business" | "done";
 type SubmitState = "idle" | "submitting" | "error";
@@ -762,6 +762,10 @@ export function N5ClubPlatform() {
     return "";
   }
 
+  if (path === "done" && lastSubmissionType === "creator") {
+    return <CreatorConfirmationScreen onReset={resetToEntry} />;
+  }
+
   return (
     <main className={path === "entry" ? "platform-shell entry-mode" : "platform-shell"}>
       <div className="desktop-platform-layout">
@@ -849,7 +853,7 @@ export function N5ClubPlatform() {
               )}
 
               {path === "done" && (
-                <ConfirmationScreen onReset={resetToEntry} type={lastSubmissionType} />
+                <ConfirmationScreen onReset={resetToEntry} />
               )}
             </div>
           </div>
@@ -1549,47 +1553,67 @@ function BusinessScreen({
   );
 }
 
-function ConfirmationScreen({ onReset, type }: { onReset: () => void; type: SubmissionType }) {
-  const isCreator = type === "creator";
-  const visualSrc = isCreator ? "/n5club-welcome-card.png" : "/n5club-business-partner.png";
-  const visualAlt = isCreator
-    ? "Welcome card for N°5 CLUB"
-    : "N°5 CLUB business partner welcome on a laptop";
+function CreatorConfirmationScreen({ onReset }: { onReset: () => void }) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <main className="creator-success-page" aria-labelledby="creator-success-title">
+      <div className="creator-success-visual">
+        <img
+          alt="N°5 CLUB welcome card on sunlit stone steps"
+          src="/n5club-creator-welcome-source.png"
+          width={341}
+          height={737}
+        />
+      </div>
+      <section className="creator-success-content">
+        <button className="creator-success-logo" onClick={onReset} type="button" aria-label="Back to N°5 CLUB" title="Back to N°5 CLUB">
+          <img alt="N°5 CLUB" src="/n5club-wordmark.png" />
+        </button>
+        <h1 id="creator-success-title" ref={headingRef} tabIndex={-1}>Welcome to N°5 CLUB.</h1>
+        <p className="creator-success-intro">
+          Join our WhatsApp community to get access to all collaborations and stay up to date.
+        </p>
+        <a
+          className="whatsapp-community-link"
+          href={WHATSAPP_COMMUNITY_URL}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <WhatsAppCommunityIcon />
+          <span>JOIN OUR WHATSAPP COMMUNITY</span>
+        </a>
+        <div className="confirmation-divider" aria-hidden="true" />
+        <div className="announcement-badge" aria-hidden="true">
+          <AnnouncementIcon />
+        </div>
+        <p className="creator-success-note">
+          Be the first to know about new collaborations, opportunities and updates in our community.
+        </p>
+      </section>
+    </main>
+  );
+}
+
+function ConfirmationScreen({ onReset }: { onReset: () => void }) {
 
   return (
     <section className="confirmation-screen">
       <img
-        alt={visualAlt}
+        alt="N°5 CLUB business partner welcome on a laptop"
         className="confirmation-visual"
-        src={visualSrc}
+        src="/n5club-business-partner.png"
       />
-      <div className={isCreator ? "confirmation-copy creator-confirmation-copy" : "confirmation-copy"}>
+      <div className="confirmation-copy">
         <img alt="Nº5 CLUB" className="confirmation-logo" src="/n5club-wordmark.png" />
-        <h2>{isCreator ? "Welcome to N°5 CLUB." : "Your application has been submitted."}</h2>
-        <span>
-          {isCreator
-            ? "Join our WhatsApp community to get access to all collaborations and stay up to date."
-            : "We'll review your details and get back to you shortly."}
-        </span>
+        <h2>Your application has been submitted.</h2>
+        <span>We&apos;ll review your details and get back to you shortly.</span>
       </div>
-      {isCreator && (
-        <div className="creator-confirmation-extra">
-          <a
-            className="whatsapp-community-link"
-            href={WHATSAPP_COMMUNITY_URL}
-            rel="noreferrer"
-            target="_blank"
-          >
-            <WhatsAppCommunityIcon />
-            <span>JOIN OUR WHATSAPP COMMUNITY</span>
-          </a>
-          <div className="confirmation-divider" />
-          <div className="announcement-badge" aria-hidden="true">
-            <AnnouncementIcon />
-          </div>
-          <p>Be the first to know about new collaborations, opportunities and updates in our community.</p>
-        </div>
-      )}
       <button className="bottom-action" onClick={onReset} type="button">
         BACK TO Nº5 CLUB
       </button>
@@ -1612,12 +1636,12 @@ function AnnouncementIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <path
-        d="M4.5 13.4h2.2l8.7 4.2V6.4l-8.7 4.2H4.5a2 2 0 0 0-2 2v.8a2 2 0 0 0 2 2Zm3.1 1.35v3.05a1.5 1.5 0 0 0 1.5 1.5h.7a1.5 1.5 0 0 0 1.42-1.98l-.4-1.2m6.8-6.85 2.15-2.15m-.75 6.38h3.05m-4.45 4.23 2.15 2.15"
+        d="M5 10h3l9-5v14l-9-5H5a2 2 0 0 1-2-2 2 2 0 0 1 2-2Zm2 4 1.5 6H11l-1.5-5.2M20 8l2-1m-2 5h3m-3 4 2 1"
         fill="none"
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeWidth="1.8"
+        strokeWidth="1.2"
       />
     </svg>
   );
