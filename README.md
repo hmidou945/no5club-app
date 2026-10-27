@@ -13,9 +13,9 @@ Site : <https://n5club.ae>.
 
 **Point de reprise : 27 octobre 2026.** Nouvelle autorisation du fondateur :
 publier les modifications demandees apres validation, puis deploiement automatique
-Hostinger. Derniere demande : politique 1.2 du 27 octobre, sans mention de
-consentement culturel dans le formulaire ou le paragraphe dedie de la politique ;
-voir l'etat courant dans `ETAT_DU_PROJET.md`.
+Hostinger. Derniere demande : remplacement integral par la politique fournie,
+version publique 1.0 du 26 octobre 2026, avec un identifiant d'acceptation interne
+distinct (`1.0-2026-10-27-profile-sharing`). Voir `ETAT_DU_PROJET.md`.
 Derniere version applicative publiee avant cette intervention :
 `0b901c24ff1a220742d8124511bd7c25152301ac`. La preparation documentaire est
 conservee localement, sans push et sans deploiement. Ne pas confondre le commit
@@ -50,7 +50,7 @@ aussi dans la politique officielle fournie par le fondateur.
 | `/` | Landing, questionnaires Creator / Business et confirmations |
 | `/admin` | Candidatures, demandes, exports et confidentialite |
 | `/sales` | CRM : prospects, attribution, activites et relances |
-| `/privacy` | Politique mise a jour avec accord du fondateur, version 1.2 du 27 octobre 2026 |
+| `/privacy` | Nouveau texte fourni par le fondateur, version publique 1.0 du 26 octobre 2026 |
 | `/membership#token=...` | Lien individuel temporaire de confirmation/retrait |
 
 Les inscriptions passent par `/api/registration`. Les fichiers sont transferes

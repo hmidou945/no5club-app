@@ -3,6 +3,34 @@
 Derniere mise a jour : 27 octobre 2026. Fuseau de reference : Europe/Paris.
 Memoire de reprise pour un nouveau chat ; le code reste la reference du fonctionnement.
 
+### Derniere demande : nouveau texte integral fourni par le fondateur
+
+- Remplacer toute la politique par le contenu de la piece jointe du 27/10/2026,
+  titre N°5 CLUB Privacy Policy, date 26 October 2026, version publique 1.0.
+  Texte conserve mot pour mot, 12 titres en gras, paragraphes et listes preserves.
+  Le message d'accompagnement et ses separateurs ne font pas partie de la page.
+- SHA-256 du texte seul (UTF-8, LF) :
+  `f7aa078ed0e1ee90983f6ce34bcebd3f5779d8b38b1478048b80d28a1621cd37`.
+- Case Privacy des deux formulaires : phrase exacte fournie sur l'acceptation
+  de la politique et la presentation possible du profil aux businesses.
+  Case non precochée ; contact facultatif et age 18+ inchanges. Pas de nouvelle
+  case culturelle. Aucune transmission de profil, ouverture de droits ou action
+  sur les membres n'est autorisee par les phrases de la piece jointe seules.
+- La version publique 1.0 existe deja dans l'historique : revision interne
+  `1.0-2026-10-27-profile-sharing` pour distinguer les nouvelles acceptations.
+  Script `supabase-privacy-policy-profile-sharing.sql`, garde 1.2/revision cible,
+  aucun consentement historique converti. Le booleen culturel reste faux pour
+  les nouvelles inscriptions : aucun consentement distinct demande ou fabrique.
+- Fichiers : policy-content, metadata /privacy, lib/privacy, ConsentBlock,
+  fixtures/tests HTTP et SQL, script de version, documents de reprise.
+- Controle exact du texte et du rendu de la phrase Privacy des deux formulaires
+  reussi ; 16 groupes SQL passes, dont preservation des consentements historiques.
+  Build Webpack et TypeScript passes en copie isolee ; 19 groupes HTTP passes.
+  Navigateur local : nouveau texte present, 12 titres de section dans h2/strong.
+  Publication : preparee apres validation, resultat final a consigner.
+- Nouvelle politique fournie, pas de validation juridique effectuee ; aucun
+  changement de permissions, cron, SMTP, analytics, IA ou partage des profils.
+
 ### Derniere decision : retrait des mentions de consentement culturel
 
 - Le fondateur annule le consentement culturel dans la case finale : retirer
@@ -26,7 +54,18 @@ Memoire de reprise pour un nouveau chat ; le code reste la reference du fonction
   relance complete reussie. Cause de ce premier echec non etablie.
 - Rendu de ConsentBlock controle : aucune mention culturelle, cases decochees,
   trois cases Creator (Privacy, contact, age) et une Business (Privacy).
-- Publication : preparee apres validation ; resultat final a consigner.
+- Publication terminee : commit `267b87ff40aa58ed93a319a0baed3239fdd17969`
+  pousse sur main. Hostinger a affiche le demarrage de construction ; nouvelle
+  politique 1.2 ensuite constatee en ligne (HTTP 200) et dans le navigateur.
+- Supabase : script 1.2 applique apres bascule du site ; resultat controle
+  `policy_version=1.2`, `server_access_only=true`. Aucune fiche membre modifiee.
+- Six bundles publics controles : aucune declaration de consentement culturel
+  ni mention de consentement a l'etape finale pour ce champ ; selecteur conserve,
+  consentement general Privacy conserve. Aucun formulaire fictif en production.
+- Capture : `outputs/reprise-2026-10-27/politique-v1-2-publiee.png`.
+  Archive `code-politique-v1-2.bundle` creee et verifiee dans le meme dossier.
+  Ce resultat final est consigne localement apres le push, pour eviter un second
+  deploiement purement documentaire. Serveurs de fixtures et de test arretes.
 - Cette decision ne constitue pas une validation juridique de la collecte ou de
   l'utilisation du champ sans consentement culturel specifique.
 

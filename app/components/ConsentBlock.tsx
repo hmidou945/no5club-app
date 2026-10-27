@@ -30,9 +30,7 @@ export function ConsentBlock({
           <a href="/privacy" target="_blank" rel="noopener noreferrer">
             Privacy Policy
           </a>
-          . I understand my data is used to match me with collaborations and
-          manage my membership. I consent to this processing as described in the
-          policy. I can withdraw my consent at any time.
+          , including that my creator profile may be shown to businesses for collaborations.
         </span>
       </label>
       {creator && (

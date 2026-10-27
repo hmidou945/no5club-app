@@ -106,6 +106,16 @@ create policy "Legacy creator bucket access" on storage.objects for all to anon,
   assert.deepEqual((await pg.query(`select * from member_consent_records order by id`)).rows, consentBefore12);
   await assert.rejects(pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version) values('1995-01-01',true,true,'1.1')`));
   await pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version,cultural_background,consent_cultural_background) values('1995-01-01',true,true,'1.2',array['European'],false)`);
+  const profileSharingPolicy = await readFile(
+    new URL("../../supabase-privacy-policy-profile-sharing.sql", import.meta.url), "utf8",
+  );
+  const historicConsents = (await pg.query(`select * from member_consent_records order by id`)).rows;
+  await pg.exec(profileSharingPolicy);
+  await pg.exec(profileSharingPolicy);
+  assert.equal((await pg.query(`select policy_version from member_privacy_settings where id`)).rows[0].policy_version, "1.0-2026-10-27-profile-sharing");
+  assert.deepEqual((await pg.query(`select * from member_consent_records order by id`)).rows, historicConsents);
+  await assert.rejects(pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version) values('1995-01-01',true,true,'1.2')`));
+  await pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version) values('1995-01-01',true,true,'1.0-2026-10-27-profile-sharing')`);
   console.log(
     JSON.stringify(
       {
@@ -127,6 +137,7 @@ create policy "Legacy creator bucket access" on storage.objects for all to anon,
           "Privileged maintenance functions cannot be invoked by public roles",
           "Policy 1.1 transition is idempotent, preserves old consents and requires the new version for registrations",
           "Policy 1.2 preserves all historic consent records and accepts cultural selections without cultural consent",
+          "Supplied profile-sharing policy uses a unique acceptance revision without reusing or modifying historic consents",
         ],
       },
       null,
