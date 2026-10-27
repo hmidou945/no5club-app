@@ -2,17 +2,11 @@
 
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
+import { MfaPanel, type PortalSession } from "../components/MfaPanel";
 
-const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud";
+const SUPABASE_URL = "/api/supabase";
 
-type Session = {
-  access_token: string;
-  user: {
-    id?: string;
-    email?: string;
-  };
-};
+type Session = PortalSession;
 
 type SalesRole = "founder_admin" | "sales_manager" | "sales_representative";
 type ReminderStatus = "open" | "completed" | "cancelled";
@@ -251,6 +245,7 @@ export function SalesPanelClient() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [session, setSession] = useState<Session | null>(null);
+  const [mfaPending,setMfaPending] = useState(false);
   const [profile, setProfile] = useState<SalesProfile | null>(null);
   const [data, setData] = useState<SalesData>(emptyData);
   const [activeSection, setActiveSection] = useState<ActiveSection>("dashboard");
@@ -327,6 +322,9 @@ export function SalesPanelClient() {
       }
 
       const nextSession = await signIn(email, password);
+      if(nextSession.user.factors?.some(factor=>factor.status==="verified")){
+        setSession(nextSession);setMfaPending(true);setLoadState("idle");return;
+      }
       const nextProfile = await bindCurrentSalesProfile(nextSession.access_token);
       const nextData = await loadSalesData(nextSession.access_token);
       setSession(nextSession);
@@ -579,6 +577,12 @@ export function SalesPanelClient() {
       setSaving("");
     }
   }
+
+  async function completeMfa(nextSession:PortalSession){
+    try{const nextProfile=await bindCurrentSalesProfile(nextSession.access_token);const nextData=await loadSalesData(nextSession.access_token);setSession(nextSession);setProfile(nextProfile);setData(nextData);setSelectedLeadId(nextData.leads[0]?.id??null);setMfaPending(false);setLoadState("idle");}
+    catch(failure){setError(failure instanceof Error?failure.message:"Could not verify sign-in.");}
+  }
+  if(session&&mfaPending)return <main className="privacy-page"><h1>Verify sales login</h1><MfaPanel accessToken={session.access_token} onVerified={completeMfa} required/><button type="button" onClick={()=>{setSession(null);setMfaPending(false);}}>Cancel</button>{error&&<p role="alert">{error}</p>}</main>;
 
   if (!session || !profile) {
     return (
@@ -2046,10 +2050,9 @@ function normalizeLeadPayload(draft: typeof initialLeadDraft) {
 }
 
 async function signIn(email: string, password: string): Promise<Session> {
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+  const response = await fetch(`${SUPABASE_URL}/auth/token?grant_type=password`, {
     method: "POST",
     headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ email, password }),
@@ -2063,10 +2066,9 @@ async function signIn(email: string, password: string): Promise<Session> {
 }
 
 async function signUp(email: string, password: string, redirectPath: string) {
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+  const response = await fetch(`${SUPABASE_URL}/auth/signup`, {
     method: "POST",
     headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -2105,9 +2107,8 @@ async function loadSalesData(accessToken: string): Promise<SalesData> {
 }
 
 async function fetchSupabase<T>(table: string, accessToken: string, query: string): Promise<T[]> {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, {
+  const response = await fetch(`${SUPABASE_URL}/rest/${table}?${query}`, {
     headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
       Authorization: `Bearer ${accessToken}`,
     },
   });
@@ -2121,10 +2122,9 @@ async function fetchSupabase<T>(table: string, accessToken: string, query: strin
 }
 
 async function insertSupabase<T>(table: string, accessToken: string, payload: Record<string, unknown>): Promise<T[]> {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
+  const response = await fetch(`${SUPABASE_URL}/rest/${table}`, {
     method: "POST",
     headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
@@ -2146,10 +2146,9 @@ async function updateSupabase<T>(
   accessToken: string,
   payload: Record<string, unknown>,
 ): Promise<T[]> {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
+  const response = await fetch(`${SUPABASE_URL}/rest/${table}?id=eq.${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
@@ -2166,10 +2165,9 @@ async function updateSupabase<T>(
 }
 
 async function rpc<T>(functionName: string, accessToken: string, payload: Record<string, unknown>): Promise<T> {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${functionName}`, {
+  const response = await fetch(`${SUPABASE_URL}/rest/rpc/${functionName}`, {
     method: "POST",
     headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
     },

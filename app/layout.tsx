@@ -44,6 +44,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         {children}
+        <footer className="privacy-footer"><a href="/privacy">Privacy Policy</a><a href="mailto:contact@n5club.ae">Privacy enquiries</a></footer>
       </body>
     </html>
   );

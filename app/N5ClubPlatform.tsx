@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ConsentBlock } from "./components/ConsentBlock";
+import { emptyConsent, isAdultDate, PRIVACY_POLICY_VERSION, PURPOSE_NOTE, type ConsentChoices } from "./lib/privacy";
 
 type Path = "entry" | "creator" | "business" | "done";
 type SubmitState = "idle" | "submitting" | "error";
@@ -32,6 +34,9 @@ type CreatorForm = {
   location: string;
   nationality: string;
   culturalBackground: string[];
+  culturalBackgroundConsent: boolean;
+  advertiserPermitNumber: string;
+  advertiserPermitExpiry: string;
   languages: string[];
   socialHandles: Record<string, string>;
   followers: string;
@@ -153,6 +158,7 @@ const culturalBackgroundOptions = [
   "Turkish",
   "Mixed Heritage",
   "Other",
+  "Prefer not to say",
 ] as const;
 
 const languageOptions = [
@@ -254,6 +260,9 @@ function createInitialCreatorForm(): CreatorForm {
     location: "",
     nationality: "",
     culturalBackground: [],
+    culturalBackgroundConsent: false,
+    advertiserPermitNumber: "",
+    advertiserPermitExpiry: "",
     languages: [],
     socialHandles: {
       Instagram: "",
@@ -363,8 +372,6 @@ const countryOptions = [
   ["vn", "Vietnam", "+84"], ["ye", "Yemen", "+967"], ["zm", "Zambia", "+260"],
   ["zw", "Zimbabwe", "+263"],
 ].map(([code, name, dial]) => ({ code, name, dial }));
-const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud";
 const WHATSAPP_COMMUNITY_URL = "https://chat.whatsapp.com/CDeEXuRgX2pIwOfTIsXeEK";
 
 export function N5ClubPlatform() {
@@ -387,6 +394,10 @@ export function N5ClubPlatform() {
   const [profilePhotoPreviewUrl, setProfilePhotoPreviewUrl] = useState("");
   const [creatorForm, setCreatorForm] = useState<CreatorForm>(() => createInitialCreatorForm());
   const [businessForm, setBusinessForm] = useState<BusinessForm>(() => createInitialBusinessForm());
+  const [creatorConsent, setCreatorConsent] = useState<ConsentChoices>(emptyConsent);
+  const [businessConsent, setBusinessConsent] = useState<ConsentChoices>(emptyConsent);
+  const creatorSubmissionId = useRef("");
+  const businessSubmissionId = useRef("");
 
   const currentStep = creatorSteps[creatorStep];
   const currentBusinessStep = businessSteps[businessStep];
@@ -460,71 +471,9 @@ export function N5ClubPlatform() {
   async function handleRateCardChange(file: File | null) {
     setStepError("");
     setRateCardFile(file);
-
-    if (!file) {
-      setRateCardExtractionState("idle");
-      setRateCardExtractionMessage("");
-      setCreatorForm((current) => ({
-        ...current,
-        rateCard: createInitialCreatorForm().rateCard,
-      }));
-      return;
-    }
-
-    setRateCardExtractionState("extracting");
-    setRateCardExtractionMessage("Reading the uploaded rate card...");
-
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const response = await fetch("/api/extract-rate-card", {
-        method: "POST",
-        body: formData,
-      });
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result?.error || "Rate card extraction failed.");
-      }
-
-      if (result.mode === "manual") {
-        setRateCardExtractionState("manual");
-        setRateCardExtractionMessage(
-          result.message || "Automatic extraction is not available right now. Please confirm the main rates manually.",
-        );
-        setCreatorForm((current) => ({
-          ...current,
-          rateCard: {
-            ...current.rateCard,
-            extractionStatus: "manual",
-          },
-        }));
-        return;
-      }
-
-      setCreatorForm((current) => ({
-        ...current,
-        rateCard: {
-          ...current.rateCard,
-          ...result.rateCard,
-          extractionStatus: "ai_extracted",
-        },
-      }));
-      setRateCardExtractionState("extracted");
-      setRateCardExtractionMessage("Rates extracted. Please review and edit if needed.");
-    } catch (error) {
-      console.error(error);
-      setRateCardExtractionState("error");
-      setRateCardExtractionMessage("We couldn't extract this rate card automatically. Please enter the rates manually.");
-      setCreatorForm((current) => ({
-        ...current,
-        rateCard: {
-          ...current.rateCard,
-          extractionStatus: "manual_error",
-        },
-      }));
-    }
+    setRateCardExtractionState(file ? "manual" : "idle");
+    setRateCardExtractionMessage(file ? "Rate card selected. Please confirm your main rates below." : "");
+    setCreatorForm(current => ({ ...current, rateCard: file ? { ...current.rateCard, extractionStatus: "manual" } : createInitialCreatorForm().rateCard }));
   }
 
   async function advanceBusiness() {
@@ -543,6 +492,8 @@ export function N5ClubPlatform() {
   }
 
   function resetCreatorFlow() {
+    setCreatorConsent(emptyConsent());
+    creatorSubmissionId.current = "";
     setCreatorStep(0);
     setCreatorSelections(createInitialCreatorSelections());
     setCreatorForm(createInitialCreatorForm());
@@ -554,6 +505,8 @@ export function N5ClubPlatform() {
   }
 
   function resetBusinessFlow() {
+    setBusinessConsent(emptyConsent());
+    businessSubmissionId.current = "";
     setBusinessStep(0);
     setBusinessCategoriesSelected([]);
     setBusinessNeedsSelected([]);
@@ -570,82 +523,47 @@ export function N5ClubPlatform() {
   }
 
   async function submitCreatorApplication() {
+    if (!creatorConsent.privacy || !creatorConsent.adult) {
+      setStepError("Please accept the Privacy Policy and confirm you are 18 years or older.");
+      return;
+    }
     setSubmitState("submitting");
     try {
-      const profilePhotoPath = profilePhotoFile
-        ? await uploadSupabaseFile("creator-uploads", createUploadPath("profile-photos", profilePhotoFile), profilePhotoFile)
-        : null;
-      const insightFilePaths = await Promise.all(
-        insightFiles.map((file) =>
-          uploadSupabaseFile("creator-uploads", createUploadPath("insight-files", file), file),
-        ),
-      );
-      const rateCardPath = rateCardFile
-        ? await uploadSupabaseFile("creator-uploads", createUploadPath("rate-cards", rateCardFile), rateCardFile)
-        : null;
       const selectedPlatforms = creatorSelections[3] ?? [];
-      const selectedHandles = Object.fromEntries(
-        Object.entries(creatorForm.socialHandles).filter(([platform]) =>
-          selectedPlatforms.includes(platform),
-        ),
-      );
-
       const payload: Record<string, unknown> = {
-        first_name: creatorForm.firstName,
-        last_name: creatorForm.lastName,
-        email: creatorForm.email,
-        phone: `${creatorForm.phoneCountryCode} ${creatorForm.phone}`.trim(),
-        date_of_birth: creatorForm.dateOfBirth,
-        location: creatorForm.location,
-        nationality: creatorForm.nationality,
-        cultural_background: creatorForm.culturalBackground,
-        languages: creatorForm.languages,
-        creator_types: creatorSelections[0] ?? [],
-        interests: creatorSelections[1] ?? [],
+        first_name: creatorForm.firstName, last_name: creatorForm.lastName,
+        email: creatorForm.email, phone: `${creatorForm.phoneCountryCode} ${creatorForm.phone}`.trim(),
+        date_of_birth: creatorForm.dateOfBirth, location: creatorForm.location, nationality: creatorForm.nationality,
+        cultural_background: creatorForm.culturalBackground, languages: creatorForm.languages,
+        advertiser_permit_number: creatorForm.advertiserPermitNumber,
+        advertiser_permit_expiry: creatorForm.advertiserPermitExpiry || null,
+        creator_types: creatorSelections[0] ?? [], interests: creatorSelections[1] ?? [],
         platforms: selectedPlatforms,
-        social_handles: selectedHandles,
-        followers: {
-          instagram: creatorForm.followers,
-        },
+        social_handles: Object.fromEntries(Object.entries(creatorForm.socialHandles).filter(([platform]) => selectedPlatforms.includes(platform))),
+        followers: { instagram: creatorForm.followers },
         insights: {
-          avg_story_views: creatorForm.avgStoryViews,
-          avg_reel_views: creatorForm.avgReelViews,
+          avg_story_views: creatorForm.avgStoryViews, avg_reel_views: creatorForm.avgReelViews,
           engagement_rate: creatorForm.engagementRate,
-          audience_gender: {
-            female: creatorForm.audienceGender.female,
-            male: creatorForm.audienceGender.male,
-          },
+          audience_gender: { female: creatorForm.audienceGender.female, male: creatorForm.audienceGender.male },
           rate_card: {
-            currency: creatorForm.rateCard.currency,
-            instagram_story: creatorForm.rateCard.instagramStory,
-            instagram_reel: creatorForm.rateCard.instagramReel,
-            instagram_post: creatorForm.rateCard.instagramPost,
-            package_rate: creatorForm.rateCard.packageRate,
-            notes: creatorForm.rateCard.notes,
-            original_file_name: rateCardFile?.name ?? "",
-            extraction_status: creatorForm.rateCard.extractionStatus,
+            currency: creatorForm.rateCard.currency, instagram_story: creatorForm.rateCard.instagramStory,
+            instagram_reel: creatorForm.rateCard.instagramReel, instagram_post: creatorForm.rateCard.instagramPost,
+            package_rate: creatorForm.rateCard.packageRate, notes: creatorForm.rateCard.notes,
+            original_file_name: rateCardFile?.name ?? "", extraction_status: "manual",
           },
-          insight_file_paths: insightFilePaths,
-          rate_card_path: rateCardPath,
         },
         collaboration_types: creatorSelections[7] ?? [],
       };
-
-      if (profilePhotoPath) {
-        payload.profile_photo_path = profilePhotoPath;
-      }
-      if (insightFilePaths.length) {
-        payload.insight_file_paths = insightFilePaths;
-      }
-      if (rateCardPath) {
-        payload.rate_card_path = rateCardPath;
-      }
-      await insertSupabaseRow("creator_applications", payload);
+      creatorSubmissionId.current ||= crypto.randomUUID();
+      await submitRegistration("creator", payload, creatorConsent, creatorSubmissionId.current, {
+        profilePhoto: profilePhotoFile, insightFiles, rateCard: rateCardFile,
+        culturalConsent: creatorForm.culturalBackgroundConsent,
+      });
       setSubmitState("idle");
       setLastSubmissionType("creator");
       setPath("done");
     } catch (error) {
-      console.error(error);
+      setStepError(error instanceof Error ? error.message : "Submission failed. Please try again.");
       setSubmitState("error");
     }
   }
@@ -673,7 +591,9 @@ export function N5ClubPlatform() {
       }
       if (!creatorForm.phone.trim()) return "Please enter your phone number.";
       if (!creatorForm.dateOfBirth.trim()) return "Please enter your date of birth.";
+      if (!isAdultDate(creatorForm.dateOfBirth)) return "N°5 CLUB is only for people aged 18 or older.";
       if (!creatorForm.nationality.trim()) return "Please select your nationality.";
+      if (creatorForm.culturalBackground.some(value => value !== "Prefer not to say") && !creatorForm.culturalBackgroundConsent) return "Please confirm cultural-background consent, or leave that optional field blank.";
       if (!profilePhotoFile) return "Please upload a profile photo.";
     }
     if (step.kind === "insights") {
@@ -705,6 +625,10 @@ export function N5ClubPlatform() {
   }
 
   async function submitBusinessRequest() {
+    if (!businessConsent.privacy) {
+      setStepError("Please accept the Privacy Policy.");
+      return;
+    }
     setSubmitState("submitting");
     try {
       const structuredNotes = [
@@ -713,7 +637,8 @@ export function N5ClubPlatform() {
         businessForm.notes ? `Notes: ${businessForm.notes}` : "",
       ].filter(Boolean).join("\n");
 
-      await insertSupabaseRow("business_requests", {
+      businessSubmissionId.current ||= crypto.randomUUID();
+      await submitRegistration("business", {
         company_name: businessForm.companyName,
         contact_name: businessForm.contactName,
         email: businessForm.email,
@@ -722,12 +647,12 @@ export function N5ClubPlatform() {
         needs: businessNeedsSelected,
         budget: businessForm.budget,
         notes: structuredNotes,
-      });
+      }, businessConsent, businessSubmissionId.current);
       setSubmitState("idle");
       setLastSubmissionType("business");
       setPath("done");
     } catch (error) {
-      console.error(error);
+      setStepError(error instanceof Error ? error.message : "Submission failed. Please try again.");
       setSubmitState("error");
     }
   }
@@ -801,6 +726,8 @@ export function N5ClubPlatform() {
 
               {path === "creator" && (
                 <CreatorStepScreen
+                  consent={creatorConsent}
+                  onConsentChange={setCreatorConsent}
                   creatorForm={creatorForm}
                   currentStepIndex={creatorStep}
                   insightFileNames={insightFiles.map((file) => file.name)}
@@ -831,6 +758,8 @@ export function N5ClubPlatform() {
 
               {path === "business" && (
                 <BusinessScreen
+                  consent={businessConsent}
+                  onConsentChange={setBusinessConsent}
                   categoriesSelected={businessCategoriesSelected}
                   businessForm={businessForm}
                   currentStepIndex={businessStep}
@@ -943,66 +872,18 @@ function toggleListSelection(current: string[], option: string) {
   return [...current, option];
 }
 
-async function insertSupabaseRow(table: string, payload: Record<string, unknown>) {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || SUPABASE_URL;
-  const publishableKey =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY;
-  const supabaseUrl = rawUrl?.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
-
-  if (!supabaseUrl || !publishableKey) {
-    throw new Error("Missing Supabase public environment variables.");
-  }
-
-  const response = await fetch(`${supabaseUrl}/rest/v1/${table}`, {
-    method: "POST",
-    headers: {
-      apikey: publishableKey,
-      Authorization: `Bearer ${publishableKey}`,
-      "Content-Type": "application/json",
-      Prefer: "return=minimal",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`Supabase insert failed: ${response.status} ${message}`);
-  }
-}
-
-async function uploadSupabaseFile(bucket: string, path: string, file: File) {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || SUPABASE_URL;
-  const publishableKey =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY;
-  const supabaseUrl = rawUrl?.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
-  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-
-  if (!supabaseUrl || !publishableKey) {
-    throw new Error("Missing Supabase public environment variables.");
-  }
-
-  const response = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${encodedPath}`, {
-    method: "POST",
-    headers: {
-      apikey: publishableKey,
-      Authorization: `Bearer ${publishableKey}`,
-      "Content-Type": file.type || "application/octet-stream",
-      "x-upsert": "false",
-    },
-    body: file,
-  });
-
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`Supabase upload failed: ${response.status} ${message}`);
-  }
-
-  return path;
-}
-
-function createUploadPath(folder: string, file: File) {
-  const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-  return `${folder}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+async function submitRegistration(
+  form: SubmissionType, payload: Record<string, unknown>, consent: ConsentChoices, submissionId: string,
+  files?: { profilePhoto: File | null; insightFiles: File[]; rateCard: File | null; culturalConsent: boolean },
+) {
+  const body = new FormData();
+  body.append("metadata", JSON.stringify({ form, payload, consent, submissionId, policyVersion: PRIVACY_POLICY_VERSION, culturalConsent: files?.culturalConsent ?? false }));
+  if (files?.profilePhoto) body.append("profilePhoto", files.profilePhoto);
+  for (const file of files?.insightFiles ?? []) body.append("insightFiles", file);
+  if (files?.rateCard) body.append("rateCard", files.rateCard);
+  const response = await fetch("/api/registration", { method: "POST", body });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Submission failed. Please try again.");
 }
 
 function Logo() {
@@ -1134,6 +1015,8 @@ function EntryScreen({
 }
 
 function CreatorStepScreen({
+  consent,
+  onConsentChange,
   creatorForm,
   currentStepIndex,
   insightFileNames,
@@ -1154,6 +1037,8 @@ function CreatorStepScreen({
   submitState,
   step,
 }: {
+  consent: ConsentChoices;
+  onConsentChange: (value: ConsentChoices) => void;
   creatorForm: CreatorForm;
   currentStepIndex: number;
   insightFileNames: string[];
@@ -1296,6 +1181,7 @@ function CreatorStepScreen({
           />
           <FormField
             label="Date of birth"
+            note={PURPOSE_NOTE}
             onChange={(value) => onUpdateCreator("dateOfBirth", value)}
             placeholder="YYYY-MM-DD"
             type="date"
@@ -1305,14 +1191,21 @@ function CreatorStepScreen({
             onChange={(value) => onUpdateCreator("nationality", value)}
             value={creatorForm.nationality}
           />
+          <p className="field-purpose">{PURPOSE_NOTE}</p>
           <CulturalBackgroundSelect
             onChange={(value) => onUpdateCreator("culturalBackground", value)}
             value={creatorForm.culturalBackground}
           />
+          <p className="field-purpose">{PURPOSE_NOTE}</p>
+          {creatorForm.culturalBackground.some(value => value !== "Prefer not to say") && (
+            <label className="cultural-consent"><input type="checkbox" checked={creatorForm.culturalBackgroundConsent} onChange={event => onUpdateCreator("culturalBackgroundConsent", event.target.checked)} /><span>I explicitly consent to N°5 CLUB using my cultural background to match me with suitable collaborations. I can withdraw this at any time.</span></label>
+          )}
           <LanguagesSelect
             onChange={(value) => onUpdateCreator("languages", value)}
             value={creatorForm.languages}
           />
+          <FormField label="UAE Advertiser Permit number (optional)" onChange={value => onUpdateCreator("advertiserPermitNumber", value)} placeholder="Permit number" value={creatorForm.advertiserPermitNumber} />
+          <FormField label="Permit expiry date (optional)" onChange={value => onUpdateCreator("advertiserPermitExpiry", value)} placeholder="YYYY-MM-DD" type="date" value={creatorForm.advertiserPermitExpiry} />
           <div>
             <p className="field-label">Profile photo</p>
             <label className="upload-tile photo-upload">
@@ -1356,8 +1249,9 @@ function CreatorStepScreen({
         </div>
       )}
 
-      {stepError && <p className="submit-error">{stepError}</p>}
-      {submitState === "error" && (
+      {isLastStep && <ConsentBlock value={consent} onChange={onConsentChange} creator disabled={submitState === "submitting"} />}
+      {stepError && <p className="submit-error" role="alert">{stepError}</p>}
+      {submitState === "error" && !stepError && (
         <p className="submit-error">Submission failed. Please try again.</p>
       )}
 
@@ -1373,7 +1267,7 @@ function CreatorStepScreen({
         <button
           aria-label={isLastStep ? "Submit application" : "Next step"}
           className="arrow-action"
-          disabled={submitState === "submitting"}
+          disabled={submitState === "submitting" || (isLastStep && (!consent.privacy || !consent.adult))}
           onClick={onContinue}
           type="button"
         >
@@ -1385,6 +1279,8 @@ function CreatorStepScreen({
 }
 
 function BusinessScreen({
+  consent,
+  onConsentChange,
   businessForm,
   categoriesSelected,
   currentStepIndex,
@@ -1398,6 +1294,8 @@ function BusinessScreen({
   stepError,
   submitState,
 }: {
+  consent: ConsentChoices;
+  onConsentChange: (value: ConsentChoices) => void;
   businessForm: BusinessForm;
   categoriesSelected: readonly string[];
   currentStepIndex: number;
@@ -1526,8 +1424,9 @@ function BusinessScreen({
         </div>
       )}
 
-      {stepError && <p className="submit-error">{stepError}</p>}
-      {submitState === "error" && (
+      {isLastStep && <ConsentBlock value={consent} onChange={onConsentChange} creator={false} disabled={submitState === "submitting"} />}
+      {stepError && <p className="submit-error" role="alert">{stepError}</p>}
+      {submitState === "error" && !stepError && (
         <p className="submit-error">Submission failed. Please try again.</p>
       )}
       <div className="flow-footer">
@@ -1542,7 +1441,7 @@ function BusinessScreen({
         <button
           aria-label="Submit business request"
           className="arrow-action"
-          disabled={submitState === "submitting"}
+          disabled={submitState === "submitting" || (isLastStep && !consent.privacy)}
           onClick={onContinue}
           type="button"
         >
@@ -1674,26 +1573,33 @@ function ChipGroup({
 
 function FormField({
   label,
+  note,
   onChange,
   placeholder,
   type = "text",
   value,
 }: {
   label: string;
+  note?: string;
   onChange: (value: string) => void;
   placeholder: string;
   type?: string;
   value: string;
 }) {
+  const noteId = useId();
   return (
     <label className="mobile-field">
       <span>{label}</span>
       <input
+        aria-label={label}
+        aria-describedby={note ? noteId : undefined}
+        onInput={type === "date" ? event => onChange(event.currentTarget.value) : undefined}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         type={type}
         value={value}
       />
+      {note && <small className="field-purpose" id={noteId}>{note}</small>}
     </label>
   );
 }
@@ -1754,7 +1660,7 @@ function PhoneField({
         </select>
         <input
           onChange={(event) => onPhoneChange(event.target.value)}
-          placeholder="58 557 9217"
+          placeholder="50 000 0000"
           type="tel"
           value={phone}
         />
@@ -1859,9 +1765,9 @@ function CulturalBackgroundSelect({
   const [isOpen, setIsOpen] = useState(false);
 
   function toggleOption(option: string) {
-    onChange(value.includes(option)
-      ? value.filter((item) => item !== option)
-      : [...value, option]);
+    if (value.includes(option)) onChange(value.filter(item => item !== option));
+    else if (option === "Prefer not to say") onChange([option]);
+    else onChange([...value.filter(item => item !== "Prefer not to say"), option]);
   }
 
   return (

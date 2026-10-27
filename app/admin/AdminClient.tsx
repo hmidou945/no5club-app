@@ -2,18 +2,16 @@
 
 import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
 import { useMemo, useState } from "react";
+import { AdminPrivacyTools, adminAction } from "./AdminPrivacyTools";
+import { MfaPanel, type PortalSession } from "../components/MfaPanel";
+import { MemberAccessContext, MemberFileButton } from "./MemberFiles";
 
-const SUPABASE_URL = "https://fotjydzlbfmyqkviywjo.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OxbF0TcwrFz4eyHqueyPPQ_lgpgBxud";
+const SUPABASE_URL = "/api/supabase";
 
-type Session = {
-  access_token: string;
-  user: {
-    email?: string;
-  };
-};
+type Session = PortalSession;
 
 type CreatorApplication = {
+  [key: string]: unknown;
   id: string;
   created_at: string;
   first_name: string | null;
@@ -43,6 +41,7 @@ type CreatorApplication = {
 };
 
 type BusinessRequest = {
+  [key: string]: unknown;
   id: string;
   created_at: string;
   company_name: string | null;
@@ -58,6 +57,10 @@ type BusinessRequest = {
 };
 
 type DashboardData = {
+  operator: {email: string; role: "founder_admin" | "operations"} | null;
+  tasks: Parameters<typeof AdminPrivacyTools>[0]["tasks"];
+  operators: Parameters<typeof AdminPrivacyTools>[0]["operators"];
+  audit: Parameters<typeof AdminPrivacyTools>[0]["logs"];
   creators: CreatorApplication[];
   businesses: BusinessRequest[];
 };
@@ -73,7 +76,8 @@ export function AdminClient() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [session, setSession] = useState<Session | null>(null);
-  const [data, setData] = useState<DashboardData>({ creators: [], businesses: [] });
+  const [data, setData] = useState<DashboardData>({ creators: [], businesses: [], operator: null, tasks: [], operators: [], audit: [] });
+  const [mfaPending, setMfaPending] = useState(false);
   const [activeView, setActiveView] = useState<ActiveView>("creators");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilters)[number]>("all");
@@ -147,6 +151,12 @@ export function AdminClient() {
       }
 
       const nextSession = await signIn(email, password);
+      if (nextSession.user.factors?.some(factor => factor.status === "verified")) {
+        setSession(nextSession);
+        setMfaPending(true);
+        setStatus("idle");
+        return;
+      }
       const nextData = await loadDashboardData(nextSession.access_token);
       setSession(nextSession);
       setData(nextData);
@@ -219,6 +229,17 @@ export function AdminClient() {
       setSavingKey("");
     }
   }
+
+  async function completeMfa(nextSession: PortalSession) {
+    try {
+      const nextData = await loadDashboardData(nextSession.access_token);
+      setSession(nextSession);
+      setData(nextData);
+      setMfaPending(false);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Verification failed."); }
+  }
+
+  if (session && mfaPending) return <main className="privacy-page"><h1>Verify admin login</h1><MfaPanel accessToken={session.access_token} onVerified={completeMfa} required /><button type="button" onClick={() => {setSession(null);setMfaPending(false);}}>Cancel</button>{error && <p role="alert">{error}</p>}</main>;
 
   if (!session) {
     return (
@@ -316,7 +337,7 @@ export function AdminClient() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f5f0] text-[#121212]">
+    <MemberAccessContext.Provider value={session.access_token}><main className="min-h-screen bg-[#f7f5f0] text-[#121212]">
       <section className="mx-auto w-full max-w-[1540px] px-8 py-8 max-[720px]:px-4">
         <header className="flex items-start justify-between gap-6 border-b border-[#e8e3da] pb-7 max-[760px]:block">
           <div>
@@ -327,7 +348,7 @@ export function AdminClient() {
             <h1 className="mt-3 text-4xl font-semibold tracking-[-0.04em] max-[620px]:text-3xl">
               Submitted forms
             </h1>
-            <p className="mt-3 text-sm text-[#6f6f6f]">Signed in as {session.user.email}</p>
+            <p className="mt-3 text-sm text-[#6f6f6f]">Signed in as {session.user.email} · {data.operator?.role === "founder_admin" ? "Founder / Admin" : "Operations"}</p>
           </div>
           <div className="flex gap-3 max-[760px]:mt-6">
             <a
@@ -384,15 +405,10 @@ export function AdminClient() {
           </div>
           <button
             className="h-11 border border-[#d8d2c7] bg-white px-5 text-sm font-semibold"
-            onClick={() =>
-              exportCsv(
-                activeView,
-                activeView === "creators" ? filteredCreators : filteredBusinesses,
-              )
-            }
+            onClick={() => document.getElementById("member-privacy-tools")?.scrollIntoView({behavior:"smooth"})}
             type="button"
           >
-            Export CSV
+            Export and privacy
           </button>
         </div>
 
@@ -458,6 +474,7 @@ export function AdminClient() {
         </section>
 
         <section className="mt-4">
+          <AdminPrivacyTools token={session.access_token} role={data.operator?.role || "operations"} form={activeView === "creators" ? "creator" : "business"} member={activeView === "creators" ? selectedCreator : selectedBusiness} rows={activeView === "creators" ? filteredCreators : filteredBusinesses} tasks={data.tasks} operators={data.operators} logs={data.audit} onRefresh={refresh} onVerified={completeMfa} />
           {activeView === "creators" ? (
             <CreatorWorkspace
               creators={filteredCreators}
@@ -481,15 +498,14 @@ export function AdminClient() {
           )}
         </section>
       </section>
-    </main>
+    </main></MemberAccessContext.Provider>
   );
 }
 
 async function signIn(email: string, password: string): Promise<Session> {
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+  const response = await fetch(`${SUPABASE_URL}/auth/token?grant_type=password`, {
     method: "POST",
     headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ email, password }),
@@ -503,10 +519,9 @@ async function signIn(email: string, password: string): Promise<Session> {
 }
 
 async function signUp(email: string, password: string) {
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+  const response = await fetch(`${SUPABASE_URL}/auth/signup`, {
     method: "POST",
     headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -527,100 +542,14 @@ async function signUp(email: string, password: string) {
 }
 
 async function loadDashboardData(accessToken: string): Promise<DashboardData> {
-  const [creators, businesses] = await Promise.all([
-    fetchSupabase<CreatorApplication>("creator_applications", accessToken),
-    fetchSupabase<BusinessRequest>("business_requests", accessToken),
-  ]);
-  const creatorsWithPhotos = await Promise.all(
-    creators.map(async (creator) => {
-      const insightPaths = getInsightFilePaths(creator);
-      const rateCardPath = getRateCardPath(creator);
-
-      return {
-        ...creator,
-        profile_photo_url: creator.profile_photo_path
-          ? await createSignedStorageUrl("creator-uploads", creator.profile_photo_path, accessToken)
-          : undefined,
-        insight_file_urls: await Promise.all(
-          insightPaths.map((path) => createSignedStorageUrl("creator-uploads", path, accessToken)),
-        ).then((urls) => urls.filter(Boolean) as string[]),
-        rate_card_url: rateCardPath
-          ? await createSignedStorageUrl("creator-uploads", rateCardPath, accessToken)
-          : undefined,
-      };
-    }),
-  );
-
-  return { creators: creatorsWithPhotos, businesses };
-}
-
-async function fetchSupabase<T>(table: string, accessToken: string): Promise<T[]> {
-  const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/${table}?select=*&order=created_at.desc`,
-    {
-      headers: {
-        apikey: SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${accessToken}`,
-      },
-    },
-  );
-
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`Read failed: ${response.status} ${message}`);
-  }
-
-  return response.json();
-}
-
-async function updateSupabaseRow(
-  table: "creator_applications" | "business_requests",
-  id: string,
-  accessToken: string,
-  payload: Record<string, unknown>,
-) {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-      Prefer: "return=minimal",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`Update failed: ${response.status} ${message}`);
-  }
-}
-
-async function createSignedStorageUrl(bucket: string, path: string, accessToken: string) {
-  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-  const response = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${bucket}/${encodedPath}`, {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ expiresIn: 3600 }),
-  });
-
-  if (!response.ok) {
-    return undefined;
-  }
-
+  const response = await fetch("/api/member-admin/dashboard", { headers: { Authorization: `Bearer ${accessToken}` } });
   const result = await response.json();
-  const signedUrl = result.signedURL ?? result.signedUrl;
-  if (!signedUrl) return undefined;
+  if (!response.ok) throw new Error(result.error || "Could not load member data.");
+  return result;
+}
 
-  if (signedUrl.startsWith("http")) return signedUrl;
-  if (signedUrl.startsWith("/storage/v1/")) return `${SUPABASE_URL}${signedUrl}`;
-  if (signedUrl.startsWith("/")) return `${SUPABASE_URL}/storage/v1${signedUrl}`;
-
-  return `${SUPABASE_URL}/storage/v1/${signedUrl}`;
+async function updateSupabaseRow(table: "creator_applications" | "business_requests", accessId: string, accessToken: string, payload: Record<string, unknown>) {
+  await adminAction(accessToken, { action: "update", form: table === "creator_applications" ? "creator" : "business", id: accessId, patch: payload });
 }
 
 function filterCreators(
@@ -738,84 +667,6 @@ function sortBusinesses(businesses: BusinessRequest[], sortMode: SortMode) {
   });
 }
 
-function exportCsv(view: ActiveView, rows: CreatorApplication[] | BusinessRequest[]) {
-  const headers =
-    view === "creators"
-      ? [
-          "Name",
-          "Email",
-          "Phone",
-          "Date of birth",
-          "Location",
-          "Nationality",
-          "Cultural Background",
-          "Languages",
-          "Types",
-          "Interests",
-          "Platforms",
-          "Followers",
-          "Audience",
-          "Rates",
-          "Status",
-          "Internal notes",
-          "Submitted",
-        ]
-      : [
-          "Company",
-          "Contact",
-          "Email",
-          "Phone",
-          "Category",
-          "Needs",
-          "Budget",
-          "Status",
-          "Internal notes",
-          "Submitted",
-        ];
-  const body =
-    view === "creators"
-      ? (rows as CreatorApplication[]).map((creator) => [
-          getCreatorName(creator),
-          creator.email ?? "",
-          creator.phone ?? "",
-          creator.date_of_birth ?? "",
-          creator.location ?? "",
-          creator.nationality ?? "",
-          formatListForCsv(creator.cultural_background ?? null),
-          formatListForCsv(creator.languages ?? null),
-          formatListForCsv(creator.creator_types),
-          formatListForCsv(creator.interests),
-          formatListForCsv(creator.platforms),
-          creator.followers?.instagram ?? "",
-          formatInsightValue(creator.insights, "audience_gender"),
-          formatRateCardDetails(creator),
-          creator.status ?? "new",
-          creator.internal_notes ?? "",
-          creator.created_at,
-        ])
-      : (rows as BusinessRequest[]).map((business) => [
-          business.company_name ?? "",
-          business.contact_name ?? "",
-          business.email ?? "",
-          business.phone ?? "",
-          formatListForCsv(business.category),
-          formatListForCsv(business.needs),
-          business.budget ?? "",
-          business.status ?? "new",
-          business.internal_notes ?? "",
-          business.created_at,
-        ]);
-  const csv = [headers, ...body].map((row) => row.map(escapeCsvCell).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = `n5club-${view}-${new Date().toISOString().slice(0, 10)}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 function CreatorWorkspace({
   creators,
   noteDrafts,
@@ -916,13 +767,13 @@ function CreatorDetail({
       <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-6 border-b border-[#e8e3da] p-6 max-[760px]:grid-cols-1">
         <div>
           {creator.profile_photo_url ? (
-            <a href={creator.profile_photo_url} rel="noreferrer" target="_blank">
+            <MemberFileButton memberId={creator.id} path={creator.profile_photo_path || ""}>
               <img
                 alt=""
                 className="aspect-square w-full border border-[#e8e3da] object-cover"
                 src={creator.profile_photo_url}
               />
-            </a>
+            </MemberFileButton>
           ) : (
             <div className="grid aspect-square w-full place-items-center border border-[#e8e3da] bg-[#fbfaf7] text-sm font-bold text-[#6f6f6f]">
               NO PHOTO
@@ -959,10 +810,10 @@ function CreatorDetail({
           <div className="mt-6 grid grid-cols-2 gap-3 text-sm max-[620px]:grid-cols-1">
             <DetailField label="Email" value={creator.email || "-"} />
             <DetailField label="Phone" value={creator.phone || "-"} />
-            <DetailField label="Date of birth" value={creator.date_of_birth || "-"} />
+            {"date_of_birth" in creator && <DetailField label="Date of birth" value={creator.date_of_birth || "-"} />}
             <DetailField label="Location" value={creator.location || "-"} />
-            <DetailField label="Nationality" value={creator.nationality || "-"} />
-            <DetailField label="Cultural Background" value={formatList(creator.cultural_background ?? null)} />
+            {"nationality" in creator && <DetailField label="Nationality" value={creator.nationality || "-"} />}
+            {"cultural_background" in creator && <DetailField label="Cultural Background" value={formatList(creator.cultural_background ?? null)} />}
             <DetailField label="Languages" value={formatList(creator.languages ?? null)} />
           </div>
         </div>
@@ -977,10 +828,7 @@ function CreatorDetail({
           <InsightRows creator={creator} />
         </DetailSection>
         <DetailSection title="Files">
-          <FileLinks
-            insightUrls={creator.insight_file_urls ?? []}
-            rateCardUrl={creator.rate_card_url}
-          />
+          <FileLinks creator={creator} />
           <div className="mt-5">
             <p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
               Indexed rates
@@ -1410,27 +1258,12 @@ function formatInsightValue(insights: Record<string, unknown> | null, key: strin
   return typeof value === "string" && value ? value : "-";
 }
 
-function FileLinks({
-  insightUrls,
-  rateCardUrl,
-}: {
-  insightUrls: string[];
-  rateCardUrl?: string;
-}) {
-  if (!rateCardUrl && insightUrls.length === 0) return <>-</>;
-
-  return (
-    <div className="grid gap-1">
-      {rateCardUrl && (
-        <a className="font-semibold underline" href={rateCardUrl} rel="noreferrer" target="_blank">
-          Rate card
-        </a>
-      )}
-      {insightUrls.map((url, index) => (
-        <a className="text-[#6f6f6f] underline" href={url} key={url} rel="noreferrer" target="_blank">
-          Insight {index + 1}
-        </a>
-      ))}
-    </div>
-  );
+function FileLinks({ creator }: { creator: CreatorApplication }) {
+  const insights = getInsightFilePaths(creator);
+  const rateCard = getRateCardPath(creator);
+  if (!rateCard && insights.length === 0) return <>-</>;
+  return <div className="grid gap-2">
+    {rateCard && <MemberFileButton memberId={creator.id} path={rateCard}>Rate card</MemberFileButton>}
+    {insights.map((path,index) => <MemberFileButton key={path} memberId={creator.id} path={path}>Insight {index+1}</MemberFileButton>)}
+  </div>;
 }

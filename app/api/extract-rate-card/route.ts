@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PRIVACY_POLICY_VERSION } from "../../lib/privacy";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ const MODEL = process.env.OPENAI_RATE_CARD_MODEL || "gpt-4.1-mini";
 
 export async function POST(request: Request) {
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
+  if (!apiKey || process.env.RATE_CARD_AI_APPROVED_POLICY_VERSION !== PRIVACY_POLICY_VERSION) {
     return NextResponse.json({
       mode: "manual",
       message: "Automatic extraction is not available right now. Please confirm the main rates manually.",
