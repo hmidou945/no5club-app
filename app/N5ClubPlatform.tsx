@@ -1766,7 +1766,7 @@ function CulturalBackgroundSelect({
   return (
     <div className="mobile-field cultural-background-field">
       <span>Cultural Background</span>
-      <p className="field-helper">Optional. Select all that apply, leave blank or choose &quot;Prefer not to say&quot;. Consent is confirmed at the final step.</p>
+      <p className="field-helper">Optional. Select all that apply, leave blank or choose &quot;Prefer not to say&quot;.</p>
       <div className="multi-select-shell">
         <button
           aria-expanded={isOpen}

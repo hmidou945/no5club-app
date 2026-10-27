@@ -22,8 +22,9 @@ Ne pas repartir sur un starter Sites/vinext/Cloudflare/D1.
   pour cette publication et les modifications ensuite demandees. Elle ne vaut pas
   autorisation de purge, envoi collectif, changement de droits ou abonnement.
 - Evolution Cultural Background autorisee le 27/10/2026 : conserver le champ
-  facultatif, retirer la case distincte du profil ; consentement explicite dans
-  la case finale obligatoire, politique 1.1 et version Supabase synchronisee.
+  facultatif ; derniere demande : retirer toutes les mentions de consentement
+  culturel du profil, de la case finale et du paragraphe dedie de la politique.
+  Politique 1.2 ; ne jamais deduire un consentement culturel de la case Privacy.
   Aucun consentement historique a recreer ou convertir.
 - Mandat de reprise du 27/10/2026 : documentation, sauvegarde locale et controle
   Git uniquement. Aucune fonctionnalite, migration SQL, variable serveur ou deploy.

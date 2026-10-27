@@ -24,7 +24,7 @@ async function registration(change = {}, file) {
   const metadata = {
     form: "creator",
     submissionId: randomUUID(),
-    policyVersion: "1.1",
+    policyVersion: "1.2",
     consent: { privacy: true, contact: false, adult: true },
     payload: {
       first_name: "Fixture",
@@ -240,6 +240,7 @@ async function registration(change = {}, file) {
   );
   assert.equal((await registration({ policyVersion: "0.9" })).status, 400);
   assert.equal((await registration({ policyVersion: "1.0" })).status, 400);
+  assert.equal((await registration({ policyVersion: "1.1" })).status, 400);
   assert.equal(
     (await registration({}, new Blob(["not an image"], { type: "image/png" })))
       .status,
@@ -290,11 +291,11 @@ async function registration(change = {}, file) {
   assert.equal(saved.consent_privacy, true);
   assert.equal(saved.age_confirmed_18, true);
   assert.deepEqual(saved.cultural_background, ["European", "North African"]);
-  assert.equal(saved.consent_cultural_background, true);
-  assert.equal(saved.privacy_policy_version, "1.1");
+  assert.equal(saved.consent_cultural_background, false);
+  assert.equal(saved.privacy_policy_version, "1.2");
   assert.ok(saved.consented_at.endsWith("Z"));
   checks.push(
-    "Cultural selections submit with the explicit final consent in policy 1.1; contact opt-out is preserved",
+    "Cultural selections submit without cultural-specific consent; no consent is fabricated and contact opt-out is preserved",
   );
   for (const backgrounds of [[], ["Prefer not to say"]]) {
     assert.equal((await registration({
@@ -357,7 +358,7 @@ async function registration(change = {}, file) {
       await request("/api/member", {
         action: "confirm",
         token: "a".repeat(43),
-        policyVersion: "1.1",
+        policyVersion: "1.2",
         consent: { privacy: true, adult: false },
       })
     ).status,

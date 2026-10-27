@@ -33,12 +33,6 @@ export function ConsentBlock({
           . I understand my data is used to match me with collaborations and
           manage my membership. I consent to this processing as described in the
           policy. I can withdraw my consent at any time.
-          {creator && (
-            <> If I have provided a cultural background, I explicitly consent to
-              N°5 CLUB using it to match me with suitable collaborations. Providing
-              it is optional: I can leave it blank or choose &quot;Prefer not to say&quot;
-              and still register. I can withdraw this consent at any time.</>
-          )}
         </span>
       </label>
       {creator && (

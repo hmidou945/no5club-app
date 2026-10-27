@@ -4,7 +4,7 @@ import { policyText } from "./policy-content";
 export const metadata: Metadata = {
   title: "Privacy Policy | N°5 CLUB",
   description:
-    "N°5 CLUB Privacy Policy, version 1.1, effective 27 October 2026.",
+    "N°5 CLUB Privacy Policy, version 1.2, effective 27 October 2026.",
 };
 
 export default function PrivacyPage() {

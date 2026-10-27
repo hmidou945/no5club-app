@@ -206,11 +206,9 @@ export async function POST(request: Request) {
           400,
           "Choose a cultural background or Prefer not to say.",
         );
-      // Version 1.1's required final checkbox explicitly covers a voluntarily
-      // supplied cultural background. Privacy consent was verified above.
-      payload.consent_cultural_background = backgrounds.some(
-        (value) => value !== "Prefer not to say",
-      );
+      // No cultural-specific consent is requested in this registration flow.
+      // Do not infer it from the selection or the general privacy checkbox.
+      payload.consent_cultural_background = false;
       if (
         payload.advertiser_permit_expiry &&
         !/^\d{4}-\d{2}-\d{2}$/.test(String(payload.advertiser_permit_expiry))

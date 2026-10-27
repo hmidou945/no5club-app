@@ -3,6 +3,33 @@
 Derniere mise a jour : 27 octobre 2026. Fuseau de reference : Europe/Paris.
 Memoire de reprise pour un nouveau chat ; le code reste la reference du fonctionnement.
 
+### Derniere decision : retrait des mentions de consentement culturel
+
+- Le fondateur annule le consentement culturel dans la case finale : retirer
+  les mentions dans Profile, dans ConsentBlock et dans le paragraphe culturel
+  dedie de la politique. Le champ Cultural Background et ses choix restent.
+- Politique 1.2 du 27 octobre 2026. Les mentions factuelles de collecte et de
+  non-partage de Cultural Background restent, car le champ est toujours collecte.
+  La case generale Privacy, le contact facultatif et la case 18+ restent inchanges.
+- API : plus de consentement culturel demande ou deduit ; les nouvelles
+  inscriptions enregistrent `consent_cultural_background=false`, meme avec une
+  origine renseignee. Aucun choix historique n'est reecrit.
+- Nouveau script `supabase-privacy-policy-v1-2.sql` : seule la version courante
+  passe de 1.1 a 1.2, apres apparition de l'application 1.2 en ligne.
+- Fichiers : formulaire, ConsentBlock, API registration, lib/privacy, texte et
+  metadata Privacy, fixtures/tests HTTP et SQL, script de version, docs de reprise.
+- Tests : build Webpack et TypeScript passes en copie isolee ; 15 groupes SQL
+  passes avec preservation exacte des consentements historiques lors du passage
+  1.2 ; 19 groupes HTTP passes, dont origines multiples sans consentement culturel,
+  champ vide et Prefer not to say. Premier lancement HTTP : erreur locale 503
+  sur dashboard Operations ; disponibilite des deux serveurs verifiee puis
+  relance complete reussie. Cause de ce premier echec non etablie.
+- Rendu de ConsentBlock controle : aucune mention culturelle, cases decochees,
+  trois cases Creator (Privacy, contact, age) et une Business (Privacy).
+- Publication : preparee apres validation ; resultat final a consigner.
+- Cette decision ne constitue pas une validation juridique de la collecte ou de
+  l'utilisation du champ sans consentement culturel specifique.
+
 ### Evolution suivante autorisee : politique et publication directe
 
 - Le fondateur autorise desormais le push sur main apres validation des
@@ -25,7 +52,19 @@ Memoire de reprise pour un nouveau chat ; le code reste la reference du fonction
   passes avec origine multiple, champ vide et Prefer not to say ; 14 groupes SQL
   passes incluant transition 1.1, idempotence et preservation des anciens choix.
   Politique 1.1 controlee dans le navigateur local. Aucun email reel envoye.
-- Publication et synchronisation Supabase : en cours, a confirmer apres execution.
+- Publication terminee : commit `c856bf93565369b8f8bfa98c9310f60f68ead79d`
+  pousse sur main ; politique 1.1 et nouveaux bundles publics verifies en ligne.
+  Le panneau Hostinger reste bloque au chargement : son statut interne Terminé
+  n'a pas pu etre lu, mais la nouvelle version est bien servie par n5club.ae.
+- Supabase : script de version applique apres apparition de la politique 1.1
+  en ligne ; resultat controle `policy_version=1.1`, `server_access_only=true`.
+  Aucun profil ni consentement historique modifie par cette operation.
+- Verification publique : HTTP 200 pour accueil et politique, six bundles charges,
+  ancienne case et ancien blocage client absents, declaration finale presente.
+  Capture `outputs/reprise-2026-10-27/politique-v1-1-publiee.png`.
+  Bundle Git complet `code-politique-v1-1.bundle` cree et verifie dans ce dossier.
+- Ce compte rendu de verification finale reste local, hors du commit deja publie,
+  pour eviter un second deploiement purement documentaire.
 - Limite : coherence technique testee, pas de certification juridique du regroupement
   des consentements. La recette navigateur Creator complete avec upload reste ouverte.
 

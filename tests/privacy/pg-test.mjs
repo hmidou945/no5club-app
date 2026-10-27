@@ -96,6 +96,16 @@ create policy "Legacy creator bucket access" on storage.objects for all to anon,
   assert.equal((await pg.query(`select privacy_policy_version from creator_applications where first_name='OldPolicy'`)).rows[0].privacy_policy_version, "1.0");
   await assert.rejects(pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version) values('1995-01-01',true,true,'1.0')`));
   await pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version,cultural_background,consent_cultural_background) values('1995-01-01',true,true,'1.1',array['European'],true)`);
+  const policy12 = await readFile(
+    new URL("../../supabase-privacy-policy-v1-2.sql", import.meta.url), "utf8",
+  );
+  const consentBefore12 = (await pg.query(`select * from member_consent_records order by id`)).rows;
+  await pg.exec(policy12);
+  await pg.exec(policy12);
+  assert.equal((await pg.query(`select policy_version from member_privacy_settings where id`)).rows[0].policy_version, "1.2");
+  assert.deepEqual((await pg.query(`select * from member_consent_records order by id`)).rows, consentBefore12);
+  await assert.rejects(pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version) values('1995-01-01',true,true,'1.1')`));
+  await pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version,cultural_background,consent_cultural_background) values('1995-01-01',true,true,'1.2',array['European'],false)`);
   console.log(
     JSON.stringify(
       {
@@ -116,6 +126,7 @@ create policy "Legacy creator bucket access" on storage.objects for all to anon,
           "Restrictive private-storage policy",
           "Privileged maintenance functions cannot be invoked by public roles",
           "Policy 1.1 transition is idempotent, preserves old consents and requires the new version for registrations",
+          "Policy 1.2 preserves all historic consent records and accepts cultural selections without cultural consent",
         ],
       },
       null,
