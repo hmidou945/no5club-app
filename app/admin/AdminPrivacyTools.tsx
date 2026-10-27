@@ -127,6 +127,11 @@ export function AdminPrivacyTools({
     purpose: string;
   } | null>(null);
   const [operatorEmail, setOperatorEmail] = useState("");
+  const [testRecipient, setTestRecipient] = useState("");
+  const [emailStatus, setEmailStatus] = useState<{
+    emailConfigured: boolean;
+    automaticRetentionEnabled: boolean;
+  } | null>(null);
   const [operatorRole, setOperatorRole] =
     useState<Operator["role"]>("operations");
   const founder = role === "founder_admin";
@@ -597,6 +602,41 @@ export function AdminPrivacyTools({
               </button>
             </p>
           ))}
+        </details>
+      )}
+      {founder && (
+        <details>
+          <summary>Email delivery</summary>
+          <button
+            disabled={busy}
+            type="button"
+            onClick={() => run(async () => {
+              const response = await adminAction(token, { action: "maintenance_status" });
+              setEmailStatus(await response.json());
+            })}
+          >
+            Check configuration
+          </button>
+          {emailStatus && <p className="message">
+            SMTP: {emailStatus.emailConfigured ? "Configured" : "Incomplete"}.
+            Automatic retention: {emailStatus.automaticRetentionEnabled ? "Enabled" : "Disabled"}.
+          </p>}
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            void run(async () => {
+              await adminAction(token, { action: "email_test", recipient: testRecipient, confirm: true });
+              setMessage("Test email accepted by the mail server. Please check the recipient's inbox and spam.");
+            });
+          }}>
+            <fieldset>
+              <label className="edit-field">
+                Test recipient
+                <input type="email" maxLength={254} required value={testRecipient}
+                  onChange={(event) => setTestRecipient(event.target.value)} />
+              </label>
+            </fieldset>
+            <button type="submit" disabled={busy || !testRecipient.trim()}>Send test email</button>
+          </form>
         </details>
       )}
       {founder && (

@@ -29,6 +29,7 @@ import { zipSync, strToU8 } from "fflate";
 import {
   emailConfigured,
   runPrivacyRetention,
+  sendEmailTest,
 } from "../../../lib/retention-server";
 
 export const runtime = "nodejs";
@@ -174,6 +175,32 @@ export async function POST(
       if (!founder)
         throw new ApiError(403, "Founder/Admin access is required.");
       return json(await runPrivacyRetention(false));
+    }
+    if (body.action === "email_test") {
+      if (!founder)
+        throw new ApiError(403, "Founder/Admin access is required.");
+      const recipient = String(body.recipient || "").trim().toLowerCase();
+      if (
+        body.confirm !== true ||
+        recipient.length > 254 ||
+        !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(recipient)
+      )
+        throw new ApiError(400, "Confirm a valid test recipient.");
+      if (!emailConfigured())
+        throw new ApiError(503, "The private SMTP configuration is incomplete.");
+      const recent = await database<unknown[]>(
+        `member_audit_log?select=id&actor_email=eq.${encodeURIComponent(operator.email)}&action=eq.email_test_requested&created_at=gt.${encodeURIComponent(new Date(Date.now() - 60000).toISOString())}&limit=1`,
+      );
+      if (recent.length)
+        throw new ApiError(429, "Please wait one minute before another email test.");
+      await audit(operator, "email_test_requested", undefined, undefined, { recipient });
+      await sendEmailTest(recipient);
+      try {
+        await audit(operator, "email_test_accepted", undefined, undefined, { recipient });
+      } catch {
+        console.error("N5 email test result log unavailable");
+      }
+      return json({ accepted: true });
     }
     if (body.action === "set_operator") {
       if (!founder)

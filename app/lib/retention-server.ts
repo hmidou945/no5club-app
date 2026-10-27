@@ -24,19 +24,13 @@ export function monthsBefore(months: number, now = new Date()) {
   return result.toISOString();
 }
 
-async function sendReminder(
-  member: MemberRecord,
-  form: string,
-  purpose: "review" | "retention",
-) {
+function smtpTransport() {
   if (!emailConfigured())
     throw new ApiError(
       503,
       "Configure Hostinger SMTP before automatic reminders can run.",
     );
-  const token = await reviewToken(form, member.id, purpose);
-  const link = `https://n5club.ae/membership#token=${token}`;
-  const transport = nodemailer.createTransport({
+  return nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT || 465),
     secure: Number(process.env.SMTP_PORT || 465) === 465,
@@ -46,6 +40,41 @@ async function sendReminder(
     connectionTimeout: 15000,
     socketTimeout: 20000,
   });
+}
+
+export async function sendEmailTest(recipient: string) {
+  const transport = smtpTransport();
+  try {
+    const result = await transport.sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to: recipient,
+      subject: "N5 CLUB - Email delivery test",
+      text: "This is the single email delivery test requested by the N5 CLUB administrator. No member data is included and automatic reminders have not been enabled.\n\nN5 CLUB\nhttps://n5club.ae/privacy",
+    });
+    if (!result.accepted?.length)
+      throw new ApiError(503, "The mail server did not accept the test email.");
+  } catch (failure) {
+    if (failure instanceof ApiError) throw failure;
+    const code = (failure as { code?: string }).code;
+    throw new ApiError(
+      503,
+      code === "EAUTH"
+        ? "SMTP authentication failed. Check the private mailbox password in Hostinger."
+        : "The email test could not be confirmed. Check delivery before trying again.",
+    );
+  } finally {
+    transport.close();
+  }
+}
+
+async function sendReminder(
+  member: MemberRecord,
+  form: string,
+  purpose: "review" | "retention",
+) {
+  const transport = smtpTransport();
+  const token = await reviewToken(form, member.id, purpose);
+  const link = `https://n5club.ae/membership#token=${token}`;
   try {
     await transport.sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,

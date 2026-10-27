@@ -379,6 +379,19 @@ async function registration(change = {}, file) {
   checks.push(
     "Maintenance requires a secret, supports dry runs and cannot delete before activation",
   );
+  assert.equal((await request("/api/member-admin/action", {
+    action: "email_test", recipient: "fixture@example.test", confirm: true,
+  }, "operations-token")).status, 403);
+  assert.equal((await request("/api/member-admin/action", {
+    action: "email_test", recipient: "fixture@example.test",
+  }, "founder-token")).status, 400);
+  assert.equal((await request("/api/member-admin/action", {
+    action: "email_test", recipient: "invalid\r\nBcc: other@example.test", confirm: true,
+  }, "founder-token")).status, 400);
+  assert.equal((await request("/api/member-admin/action", {
+    action: "email_test", recipient: "fixture@example.test", confirm: true,
+  }, "founder-token")).status, 503);
+  checks.push("Email tests require Founder/Admin, an explicit recipient confirmation, and private SMTP configuration");
   state = await (await fetch("http://127.0.0.1:4999/__test/state")).json();
   for (const action of ["read_member_list", "edit_member", "export_csv"])
     assert.ok(state.member_audit_log.some((item) => item.action === action));

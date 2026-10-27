@@ -11,6 +11,8 @@ Policy: the founder-supplied text, version 1.0, effective 26 October 2026.
 5. Run `supabase-privacy-activate.sql` to close legacy direct table and storage access.
 6. Verify that anonymous direct reads/inserts are denied, Operations receives no DOB/nationality/cultural-background fields, and Founder/Admin retains full access.
 7. Configure Hostinger SMTP for `contact@n5club.ae`. Verify delivery with an approved test recipient before enabling automatic reminders.
+
+   In `/admin`, Founder/Admin can open **Email delivery**, check the presence of private settings, and send a fixed-content test email to an explicitly chosen recipient. Each attempt is logged and a one-minute cooldown applies. An SMTP acceptance does not prove inbox delivery: the recipient must check the inbox/spam. This test does not contact members or activate maintenance.
 8. Generate a random `PRIVACY_CRON_SECRET` of at least 32 characters, set `PRIVACY_CRON_ENABLED=true`, and add a daily Hostinger cron request:
 
    `POST https://n5club.ae/api/privacy-maintenance`
@@ -51,7 +53,7 @@ Do not put real secrets into this document, shell history, or screenshots. Store
 - Production build and TypeScript checks.
 - HTTP integration tests against synthetic local Supabase fixtures.
 - Migration/runtime-trigger tests on local PostgreSQL using PGlite, including RLS, consent, withdrawal, retention claims, and deletion queues.
-- Browser review of the public policy, creator profile fields, and Operations/Founder administrative permissions. The export field picker leaves contact and sensitive fields unchecked by default.
+- Browser review of the public policy, creator profile fields, Business final consent, and Operations/Founder administrative permissions. The export field picker leaves contact and sensitive fields unchecked by default.
 - Creator upload and final submission were verified by HTTP integration tests. A complete creator browser walkthrough remains to be repeated on deployment: the local Chrome test extension does not have file-URL upload permission. Do not claim that final-screen browser walkthrough as completed.
 
 Do not mark production complete until both SQL phases, private server variables, email delivery, and the scheduler have been verified.
