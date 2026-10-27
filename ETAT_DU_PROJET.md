@@ -1,0 +1,358 @@
+# Etat du projet N5 CLUB
+
+Derniere mise a jour : 27 octobre 2026. Fuseau de reference : Europe/Paris.
+Memoire de reprise pour un nouveau chat ; le code reste la reference du fonctionnement.
+
+## 1. Situation immediate
+
+| Sujet | Etat constate |
+| --- | --- |
+| Dernier commit applicatif | `0b901c24ff1a220742d8124511bd7c25152301ac` |
+| GitHub `main` | Meme hash, verifie par `git ls-remote` le 27/10/2026 |
+| Hostinger | Ce commit apparait termine dans l'historique de deploiement |
+| Confidentialite | Publiee en `75186a9`, puis controle SMTP en `0b901c2` |
+| SMTP | Cinq variables enregistrees ; un message de test accepte par le serveur |
+| Reception de ce message | Pas encore confirmee explicitement par le fondateur |
+| Rappels et purge automatiques | Desactives : `PRIVACY_CRON_ENABLED=false` |
+| Planification de maintenance | Pas de cron ni de secret cron de production valides |
+| IA d'extraction et analytics | Non actives |
+| Mandat actuel | Documentation et sauvegarde locale seulement, sans deploiement |
+
+Les trois documents de reprise sont conserves dans un commit documentaire local
+posterieur a la version applicative, non pousse. Lire `git log` et `git status`
+pour son hash et tout changement ulterieur. Ne pas pousser par automatisme : un
+push documentaire sur `main` declencherait aussi un deploiement Hostinger.
+
+Au debut de cette reprise, `tsconfig.json` etait marque modifie sans difference
+textuelle affichee ; il a ete laisse intact. `README.md` etait un ancien starter
+non suivi. Les autres elements non suivis preexistants ont aussi ete preserves :
+`.openai/`, `.pnpm-store/`, `app/chatgpt-auth.ts`, `db/`, `drizzle.config.ts`,
+`drizzle/`, `examples/`, `package-lock.json`, `pnpm-lock.yaml`,
+`tests/rendered-html.test.mjs`, `tmp/`, `tsconfig.tsbuildinfo`, `vite.config.ts`,
+`worker/`. Ne pas les ajouter ou les supprimer globalement.
+
+## 2. Produit et decisions visuelles validees
+
+- N5 CLUB connecte influenceurs, models, UGC creators, content creators et bloggers
+  avec des entreprises de la beaute, du bien-etre et du lifestyle a Dubai.
+- Deux entrees publiques : "I'M A CREATOR" et "I'M A BUSINESS". Ce sont des
+  candidatures/demandes, pas la creation d'un compte de connexion public.
+- Le fondateur demande des retouches LEGERES sur mobile : plus d'espace,
+  image legerement plus grande et centree, CTA un peu plus grands, titre
+  "MEET THE CREATORS YOUR BUSINESS NEEDS." un peu plus petit. Pas de refonte.
+- Conserver textes et photos coherents entre ordinateur et telephone. Eviter
+  les repetitions inutiles du logo ; garder l'entete et le logo principal.
+- Utiliser les vrais assets, jamais une capture d'une page entiere comme logo.
+  Reference : `public/n5club-wordmark.png`. Favicons, icone Apple et manifest
+  sont personnalises ; un ancien logo Safari peut provenir du cache.
+- Confirmation Creator : `public/n5club-creator-welcome.png` (760 x 911), logo,
+  "Welcome to N5 CLUB" et lien WhatsApp. La meilleure image fournie a remplace
+  l'ancien petit visuel ; ne pas revenir au screenshot/source historique.
+- Le lien valide est dans la constante `WHATSAPP_COMMUNITY_URL` de
+  `app/N5ClubPlatform.tsx`, propose uniquement apres soumission Creator reussie.
+- Confirmation Business distincte, visuel `public/n5club-business-partner.png`,
+  sans invitation a la communaute Creator. Les deux confirmations ont ete validees.
+- Interface principalement en anglais ; explications au fondateur en francais.
+
+## 3. Architecture et carte du code
+
+Next.js 16.2.6, React 19.2.6, Node >=22.13.0, TypeScript et Tailwind 4.
+Build de reference : `next build --webpack`. Une compilation Turbopack avait
+echoue sur le CSS ; ne pas remettre ce mode ou changer les versions par habitude.
+Le starter vinext/Vite/Cloudflare/D1 non suivi n'est pas utilise en production.
+
+| Service | Usage / identification |
+| --- | --- |
+| GitHub | `https://github.com/hmidou945/no5club-app.git`, branche `main` |
+| Hostinger | Application Node.js / Next.js ; serveur en Inde, sauvegardes annoncees a Singapour |
+| Supabase | Organisation `N5 CLUB`, projet `n5club`, ref `fotjydzlbfmyqkviywjo` |
+| Endpoint | `https://fotjydzlbfmyqkviywjo.supabase.co`, Irlande `eu-west-1` |
+| Email | Hostinger, boites connues `admin@n5club.ae` et `contact@n5club.ae` |
+| WhatsApp | Lien de communaute volontaire, sans API de retrait de membre |
+| FlagCDN | Images des drapeaux du selecteur de nationalite |
+
+| Module | Responsabilite |
+| --- | --- |
+| `app/N5ClubPlatform.tsx` | Landing, questionnaires, soumission et confirmations |
+| `app/globals.css` | Styles communs, responsive, consentements et outils admin |
+| `app/layout.tsx`, `public/`, `app/icon.png`, `app/apple-icon.png` | Footer, metadata, logos et icones |
+| `app/api/registration/route.ts` | Validation serveur, uploads prives et enregistrement final |
+| `app/admin/AdminClient.tsx` | Consultation et qualification des candidatures/demandes |
+| `app/admin/AdminPrivacyTools.tsx`, `MemberFiles.tsx` | Exports, corrections, retraits, liens fichiers, operateurs et test email |
+| `app/api/member-admin/` | Roles et actions controles cote serveur, exports, audit et MFA |
+| `app/sales/SalesPanelClient.tsx` | CRM commercial |
+| `app/api/supabase/[...path]/route.ts` | Proxy borne Auth / tables et RPC Sales autorises |
+| `app/lib/supabase-server.ts` | Acces Supabase serveur, authentification et audit |
+| `app/lib/member-admin-server.ts` | Fichiers signes et jetons de confirmation |
+| `app/lib/retention-server.ts` | SMTP, test email, rappels et maintenance protegee |
+| `app/components/ConsentBlock.tsx`, `MfaPanel.tsx` | Consentements et authenticator |
+| `app/privacy/` | Texte officiel exact et rendu public de `/privacy` |
+| `app/membership/`, `app/api/member/route.ts` | Confirmation/retrait via lien individuel |
+| `app/api/privacy-maintenance/route.ts` | Endpoint cron prive, execution automatique desactivee |
+| `app/api/extract-rate-card/route.ts` | Ancienne capacite IA, actuellement verrouillee |
+| `tests/privacy/` | Tests API sur fixtures et migrations sur PGlite |
+
+### Stockage et contrats a preserver
+
+- Inscriptions : `creator_applications`, `business_requests`.
+- Confidentialite : `member_privacy_settings`, `member_operators`,
+  `member_consent_records`, `member_audit_log`, `member_contact_lists`,
+  `member_privacy_tasks`, `member_privacy_tokens`, `member_file_deletions`,
+  `member_request_limits`, `member_privacy_job`.
+- CRM : `sales_profiles`, `sales_leads`, `sales_activities`, `sales_reminders`,
+  `sales_assignment_history`, `sales_audit_log`.
+- `admin_users` est l'ancienne allowlist qui a servi a initialiser les operateurs.
+  Le navigateur ne doit plus interroger cette table directement.
+- Bucket prive `creator-uploads` : `profile-photos/`, `insight-files/`,
+  `rate-cards/`. Les nouveaux chemins contiennent l'UUID de soumission.
+- Tarifs actuels du formulaire : `insights.rate_card`. Les chemins des fichiers
+  ont des colonnes dediees et des representations historiques dans `insights`.
+  Lire les helpers avant de changer ces contrats JSON ou de remplir l'ancienne colonne `rates`.
+- Localisation et calendrier Business sont regroupes dans `business_requests.notes`
+  avec les details de campagne ; ne pas supposer deux colonnes dediees.
+
+## 4. Parcours d'inscription actuels
+
+### Creator : huit etapes
+
+1. Type de creator, multiselect.
+2. Centres d'interet, multiselect.
+3. Localisation.
+4. Plateformes et usernames correspondants.
+5. Profil : prenom, nom, email, telephone, date de naissance, nationalite,
+   origine culturelle, langues, permis publicitaire et photo.
+6. Insights : chiffres et captures si disponibles.
+7. Rate card : saisie manuelle et fichier si disponible.
+8. Collaborations et consentements finaux.
+
+Nationality a une recherche et des drapeaux couleur, sans drapeau dore de
+placeholder. Cultural Background est facultatif, multiselect, separe de la
+citoyennete. Options validees : European, Arab / Middle Eastern, North African,
+Sub-Saharan African, South Asian, East Asian, Southeast Asian, Central Asian,
+Latina / Latin American, Turkish, Mixed Heritage, Other, Prefer not to say.
+Ce dernier choix est exclusif ; une vraie origine exige un consentement explicite
+distinct. Languages est un autre multiselect, incluant Other.
+
+La photo de profil est obligatoire. Les captures d'insights et le fichier rate
+card ne le sont pas. Numero et expiration du permis publicitaire sont facultatifs,
+le brief ne l'imposant pas a tous les creators. Le telephone utilise un exemple
+neutre ; le champ date a des contraintes de largeur pour ne pas deborder sur mobile.
+
+### Business : sept etapes
+
+Categorie, talents recherches, entreprise, localisation/calendrier, budget,
+coordonnees, puis details et consentement de confidentialite. Pas de case 18+
+Creator ni d'obligation de contact Creator. Confirmation Business specifique.
+
+### Soumission
+
+- Multipart vers `/api/registration` : metadata, consentements, version de politique
+  et UUID de soumission conservant l'idempotence d'une nouvelle tentative.
+- Pas de brouillon persistant : reponses en memoire React ; fermer/recharger la
+  page peut les perdre. Les fichiers ne partent qu'a la soumission finale.
+- Photo : JPG/PNG/WEBP. Pieces facultatives : images ou PDF. Verification du
+  contenu, pas uniquement de l'extension declaree.
+- Limites : 12 Mo par fichier, huit pieces insights, 48 Mo par requete, quatre
+  traitements d'upload simultanes par processus serveur.
+- Apres un echec : conserver les reponses dans la page et nettoyer les fichiers
+  transferes, ou les mettre en file de nettoyage. Pas de confirmation de faux succes.
+
+## 5. Confidentialite et administration
+
+- Texte officiel du fondateur, version `1.0`, effet le 26 octobre 2026 ; 12 sections
+  conservees sans reformulation, titres en gras, lien footer et dans les deux formulaires.
+  Source durable : `app/privacy/policy-content.ts`.
+- Privacy obligatoire pour les deux parcours. Creator exige 18+ et date de naissance
+  admissible. Contact est facultatif. Cases initialement decochees, controles client,
+  serveur et SQL. Horodatage UTC, version et choix separes en base.
+- Aucun consentement positif n'a ete invente pour les anciennes candidatures.
+- Founder/Admin voit tout. Operations ne recoit ni DOB, ni nationalite, ni origine
+  culturelle : ce n'est pas un simple masquage HTML.
+- Corrections, retraits contact/culturel, export individuel ZIP incluant les vrais
+  fichiers, CSV a champs choisis, suppression confirmee et audit sont disponibles.
+- CSV : contact et champs sensibles exclus par defaut, formules de tableur neutralisees.
+  Lectures, modifications, exports et ouvertures de pieces sont journalises.
+- Fichiers : liens signes cinq minutes. Confirmation : jeton de 256 bits hache,
+  usage unique, validite 45 jours, dans le fragment d'URL.
+- Retrait contact : suppression des listes internes et tache MANUELLE pour les
+  listes externes/WhatsApp. Aucune suppression automatique dans la communaute.
+- MFA disponible pour operateurs ; un facteur verifie impose AAL2. Derniere
+  observation : authenticator admin pas encore active. Ne pas declarer tous les
+  comptes proteges sans verification et activation par les titulaires.
+- IA rate card non utilisee ; saisie manuelle. Son ancien endpoint exige une cle
+  ET une version de politique approuvee. Pas de Google Analytics, Meta Pixel ou
+  nouveau service recevant les donnees a activer sans validation.
+
+## 6. Sales et distinction des identites
+
+- Vues : Sales Dashboard, Leads & Prospects, Follow-ups & Activities, Admin Panel.
+  Un lead est une entreprise/prospect commercial, pas une fiche Creator.
+- Creation, recherche, filtres, priorites, attribution, activites, rendez-vous,
+  rappels, rapports et historique. Une attribution protege le lead ; la prise
+  d'un lead libre passe par RPC. Les droits d'edition sont appliques par SQL/RLS.
+- Roles : `founder_admin`, `sales_manager`, `sales_representative`. Founder/Admin
+  gere les employes. Un manager doit avoir `can_reassign_leads` pour reattribuer
+  un lead protege. Ne pas promouvoir une representative pour contourner une erreur.
+- "Log Email" / "Log WhatsApp" enregistrent une activite CRM ; ce n'est pas
+  l'envoi des rappels SMTP ni une integration automatique WhatsApp.
+- Connexion Sales = utilisateur Supabase Auth avec mot de passe ET profil
+  `sales_profiles` actif dont l'email correspond. L'un ne remplace pas l'autre.
+- Employes cites : Amanda, Imene, Ilona, Alicia. Leurs alias de prenom `@n5club.ae`
+  ont ete crees sur `admin@n5club.ae` d'apres les captures. Ce ne sont pas quatre
+  boites IMAP independantes. Un email personnel est aussi possible si Auth et
+  profil actif utilisent le meme email et que sa confirmation est geree.
+- Un test Alicia montrait un profil actif mais une erreur Auth. Verifier les
+  quatre connexions individuellement ; l'existence du profil ne prouve pas la connexion.
+- Le dashboard Supabase se partage par invitation d'organisation et compte propre
+  de chaque associe, jamais avec le ChatGPT personnel ou le compte Apple du fondateur.
+
+## 7. Migrations et configuration
+
+Scripts historiques : `supabase-profile-photo-setup.sql`,
+`supabase-nationality-setup.sql`, `supabase-ux-brief-v6-setup.sql`,
+`supabase-sales-panel-setup.sql`. Ils peuvent creer droits et bootstrap ; ne pas
+les rejouer aveuglement sur la base de production existante.
+
+Deux phases de confidentialite appliquees le 27/10/2026 apres tests locaux et
+autorisation explicite :
+
+1. `supabase-privacy-setup.sql` : schema additif, consentements, operateurs, audit,
+   jetons, nettoyage et fonctions protegees ; anciens profils preserves.
+2. `supabase-privacy-activate.sql` : mode serveur strict, retrait des anciens droits
+   directs, politique restrictive sur le bucket Creator.
+
+Apres activation : lecture publique directe des deux tables d'inscription refusee
+(HTTP 401), lecture privee du serveur fonctionnelle. Aucune suppression de profil
+pour ces migrations. Le script de rollback d'acces diminue les restrictions : il
+n'est ni une sauvegarde ni un correctif ordinaire a executer.
+
+| Variable privee Hostinger | Usage / etat |
+| --- | --- |
+| `SUPABASE_URL` | Endpoint du projet |
+| `SUPABASE_PUBLISHABLE_KEY` | Auth/proxy, cote serveur |
+| `SUPABASE_SECRET_KEY` | Cle privee existante, jamais `NEXT_PUBLIC_*` |
+| `SMTP_HOST`, `SMTP_PORT` | Connexion chiffree Hostinger |
+| `SMTP_USER`, `SMTP_FROM` | Compte/expediteur `contact@n5club.ae` |
+| `SMTP_PASSWORD` | Saisi directement par le fondateur ; ne jamais copier dans le chat/Git |
+| `PRIVACY_CRON_ENABLED` | `false` volontairement |
+| `PRIVACY_CRON_SECRET` | Pas configure/valide pour executer en production |
+| `RATE_CARD_AI_APPROVED_POLICY_VERSION` | Non active ; nouvel accord indispensable |
+
+Un seul test email a ete autorise vers l'adresse personnelle donnee dans le chat.
+Le serveur l'a accepte ; la livraison finale Yahoo reste a confirmer. Les tests
+admin ont un message fixe sans donnees de membre, un audit et un delai d'une minute.
+
+Regles de conservation CODEES mais non activees : rappel Creator apres 23 mois ;
+suppression apres 24 mois sans activite ET au moins 30 jours apres un rappel
+effectivement envoye. Echec d'envoi = pas de suppression. Incomplets et objets
+orphelins : six mois. L'activite correspond a l'inscription ou confirmation du
+membre, pas a une consultation par l'admin. Voir `PRIVACY_DEPLOYMENT.md`.
+
+## 8. Sauvegardes verifiees le 27/10/2026
+
+| Couche | Constat | Limite |
+| --- | --- | --- |
+| Code | GitHub `main` a `0b901c2`, historique local, `git fsck` sans corruption signalee | Pas les fichiers non suivis ni les donnees externes |
+| Archives Git locales | Bundles complets dans `outputs/reprise-2026-10-27/`, verification par `git bundle verify` | Meme machine/disque, pas un support independant |
+| Ancien README et config | `README.avant-reprise.md`, `tsconfig.avant-reprise.json` dans ce dossier | Pas une image complete des fichiers locaux non suivis |
+| Hostinger | Sauvegardes automatisees quotidiennes ; derniere affichee `2026-10-26 19:52` | Heure telle qu'affichee ; caches/archives/exports DB exclus selon le panneau |
+| Base Supabase | Panneau : `Free Plan does not include project backups` | Aucune sauvegarde de projet incluse constatee |
+| Supabase Storage | Pas de copie independante verifiee des objets | Une sauvegarde SQL seule ne contient pas les photos/PDF |
+
+L'historique des deploiements Hostinger ne remplace PAS un backup de Supabase.
+Aucune restauration de production n'a ete lancee. Un blob Git orphelin est signale
+par `fsck` ; ce n'est pas une corruption et il n'a pas ete supprime. Aucun tag ni
+stash n'etait present au debut de cette reprise.
+
+Archives de cette reprise, dans `outputs/reprise-2026-10-27/` :
+
+- `code-avant-documentation.bundle` : historique complet, HEAD applicatif `0b901c2`.
+- `code-et-documentation.bundle` : historique et commit local des trois documents.
+- `MANIFESTE.md` : hashes SHA-256, limites de couverture et verification effective
+  par clonage dans un nouveau dossier local de recuperation.
+- `hostinger-sauvegardes.jpg`, `supabase-sauvegardes.jpg` : constats des panneaux,
+  sans export des donnees des membres.
+
+`outputs/` est ignore par Git : ces archives ne sont pas dans GitHub. Les fichiers
+non suivis de l'ancien starter restent en place. Ne pas les effacer et ne pas
+presenter les bundles comme une sauvegarde complete de la base ou du poste.
+
+### Recuperation prudente
+
+Verifier un bundle puis le cloner dans UN NOUVEAU dossier, jamais sur le checkout
+de travail. Preferer un correctif cible ou un revert valide a un reset destructif.
+Un frontend d'avant confidentialite peut etre incompatible avec les droits SQL
+actuels. Ne pas lancer `supabase-privacy-rollback-access.sql` sans accord explicite.
+Avant une future migration, proteger aussi les vraies donnees et objets Storage.
+
+## 9. Validations et limites de recette
+
+Derniere release applicative du 27/10/2026 :
+
+- Build Webpack et TypeScript reussis en copie isolee ; build Hostinger termine.
+- 19 groupes de tests HTTP passes sur fixtures : droits, fichiers, exports,
+  consentements, nettoyage, MFA, verrouillage cron et garde-fous du test SMTP.
+- 13 groupes SQL passes avec PostgreSQL/PGlite : migrations, RLS, retraits,
+  consentements, conservation, concurrence de suppression et files de nettoyage.
+- Helper SMTP teste avec transport simule : succes, refus, erreur Auth, erreurs
+  masquees et fermeture du transport. Aucun mail envoye par ces tests locaux.
+- Navigateur : politique, profil Creator, consentement Business, droits
+  Founder/Operations et controle SMTP. Pas de cle API dans les bundles navigateur.
+- Production : `/privacy`, protections HTTP, refus des lectures publiques directes
+  et lecture privee du serveur controles. Un seul test SMTP reel accepte.
+
+**Ne pas masquer les limites :** le parcours Creator complet avec upload n'a pas
+ete recette de bout en bout dans le navigateur de test apres confidentialite.
+L'extension Chrome n'autorisait pas les fichiers locaux. Upload et soumission
+ont ete testes par API locale. Une tentative de formulaire synthetique en
+production a ete bloquee par la revue automatique ; ne pas la declarer executee
+ni contourner ce refus. Une recette supervisee reste a faire.
+
+Cette tache documentaire ne relance pas de build. Elle verifie Git, les sauvegardes,
+les empreintes des fichiers et la coherence des documents, sans changer l'application.
+
+## 10. Problemes ouverts et prochaines etapes
+
+| Priorite | Sujet | Suite apres accord, pas pendant cette reprise |
+| --- | --- | --- |
+| P0 | Pas de sauvegarde Supabase incluse / Storage independant non verifie | Choisir backup DB + objets, protection des exports et test de restauration hors production |
+| P1 | Disponibilite Supabase Free | Une pause a deja cause des echecs de soumission ; fermer le navigateur n'en est pas la cause. Le fondateur a reporte la decision d'abonnement. Ni souscription ni migration sans accord |
+| P1 | Reception du test email | Demander confirmation au fondateur, y compris dossier spam ; pas de renvoi automatique |
+| P1 | Rappels/retention non actives | Apres reception validee, sauvegardes et accord : secret prive, apercu sans ecriture, revision des destinataires/effets, planification et surveillance. L'activation peut contacter les anciens profils et supprimer les profils eligibles |
+| P1 | MFA | Activation par chaque titulaire et verification ; ne pas afficher un secret TOTP pour le fondateur |
+| P2 | Recette Creator et mobile complete | Photo presente, insights/rate card absents, contact decoche, consentements requis coches, puis confirmation WhatsApp ; donnees explicitement autorisees |
+| P2 | Comptes Sales | Verifier Auth, email confirme, profil actif et role pour Amanda, Imene, Ilona et Alicia ; examiner l'erreur reelle en cas d'incident |
+| P2 | Retraits WhatsApp | Proceder humainement aux retraits externes et confirmer les taches |
+| P2 | Guide Hostinger historique | `HOSTINGER_DEPLOYMENT.md` reste obsolete, non modifie hors des trois fichiers demandes. README et present document font reference |
+| P2 | Sauvegarde hors du poste | Copier archives et documents sur un support independant choisi, sans secret ni deploiement implicite |
+
+Sans nouvelle demande, ne rien activer. Le prochain chat doit verifier les changements
+intervenus depuis cette date avant de reprendre un chantier.
+
+## 11. Sources historiques
+
+Briefs externes au depot, non garantis dans un nouveau clone. Repertoires connus :
+`C:/Users/omidg/OneDrive/Documents/N5CLUB` et `C:/Users/omidg/Downloads`.
+Les quatre PDF ci-dessous existent a ces emplacements lors de cette verification.
+
+- `N5_CLUB_Developer_UX_Brief_FINAL_v6.pdf` : questionnaire et admin.
+- `N5_CLUB_Remaining_Changes_FINAL_v2.pdf` : finitions mobile et parcours.
+- `N5_CLUB_Sales_Panel_Developer_Brief_UPDATED.pdf` : CRM commercial.
+- `n5club-developer-privacy-spec.pdf` : consentements, securite et conservation.
+- Texte officiel Privacy fourni dans le chat, conserve exactement dans
+  `app/privacy/policy-content.ts` : ne pas en inventer une autre version.
+
+Une ancienne reponse "tout est fait" ne prouve pas la conformite de toutes les
+lignes d'un PDF. Pour un nouvel audit, relire le brief, comparer code et SQL,
+puis distinguer fonctionnalites, configuration non active et tests manquants.
+
+## 12. Rituel de nouvelle conversation
+
+1. Lire `AGENTS.md`, `README.md`, ce document, puis les modules concernes.
+2. Verifier dossier, `git status`, `git log`, ecart local/distant et archives.
+3. Resumer au fondateur l'etat pertinent et les incertitudes sans lui demander
+   de reexpliquer les decisions deja consignees.
+4. Diagnostiquer les vrais messages d'erreur sans ouvrir les droits de donnees
+   par facilite ni recreer arbitrairement des comptes.
+5. Respecter le nouveau perimetre autorise ; actualiser l'etat, les tests,
+   le commit et la publication reelle apres chaque intervention.
