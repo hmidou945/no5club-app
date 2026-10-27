@@ -34,7 +34,6 @@ type CreatorForm = {
   location: string;
   nationality: string;
   culturalBackground: string[];
-  culturalBackgroundConsent: boolean;
   advertiserPermitNumber: string;
   advertiserPermitExpiry: string;
   languages: string[];
@@ -260,7 +259,6 @@ function createInitialCreatorForm(): CreatorForm {
     location: "",
     nationality: "",
     culturalBackground: [],
-    culturalBackgroundConsent: false,
     advertiserPermitNumber: "",
     advertiserPermitExpiry: "",
     languages: [],
@@ -557,7 +555,6 @@ export function N5ClubPlatform() {
       creatorSubmissionId.current ||= crypto.randomUUID();
       await submitRegistration("creator", payload, creatorConsent, creatorSubmissionId.current, {
         profilePhoto: profilePhotoFile, insightFiles, rateCard: rateCardFile,
-        culturalConsent: creatorForm.culturalBackgroundConsent,
       });
       setSubmitState("idle");
       setLastSubmissionType("creator");
@@ -593,7 +590,6 @@ export function N5ClubPlatform() {
       if (!creatorForm.dateOfBirth.trim()) return "Please enter your date of birth.";
       if (!isAdultDate(creatorForm.dateOfBirth)) return "N°5 CLUB is only for people aged 18 or older.";
       if (!creatorForm.nationality.trim()) return "Please select your nationality.";
-      if (creatorForm.culturalBackground.some(value => value !== "Prefer not to say") && !creatorForm.culturalBackgroundConsent) return "Please confirm cultural-background consent, or leave that optional field blank.";
       if (!profilePhotoFile) return "Please upload a profile photo.";
     }
     if (step.kind === "insights") {
@@ -874,10 +870,10 @@ function toggleListSelection(current: string[], option: string) {
 
 async function submitRegistration(
   form: SubmissionType, payload: Record<string, unknown>, consent: ConsentChoices, submissionId: string,
-  files?: { profilePhoto: File | null; insightFiles: File[]; rateCard: File | null; culturalConsent: boolean },
+  files?: { profilePhoto: File | null; insightFiles: File[]; rateCard: File | null },
 ) {
   const body = new FormData();
-  body.append("metadata", JSON.stringify({ form, payload, consent, submissionId, policyVersion: PRIVACY_POLICY_VERSION, culturalConsent: files?.culturalConsent ?? false }));
+  body.append("metadata", JSON.stringify({ form, payload, consent, submissionId, policyVersion: PRIVACY_POLICY_VERSION }));
   if (files?.profilePhoto) body.append("profilePhoto", files.profilePhoto);
   for (const file of files?.insightFiles ?? []) body.append("insightFiles", file);
   if (files?.rateCard) body.append("rateCard", files.rateCard);
@@ -1197,9 +1193,6 @@ function CreatorStepScreen({
             value={creatorForm.culturalBackground}
           />
           <p className="field-purpose">{PURPOSE_NOTE}</p>
-          {creatorForm.culturalBackground.some(value => value !== "Prefer not to say") && (
-            <label className="cultural-consent"><input type="checkbox" checked={creatorForm.culturalBackgroundConsent} onChange={event => onUpdateCreator("culturalBackgroundConsent", event.target.checked)} /><span>I explicitly consent to N°5 CLUB using my cultural background to match me with suitable collaborations. I can withdraw this at any time.</span></label>
-          )}
           <LanguagesSelect
             onChange={(value) => onUpdateCreator("languages", value)}
             value={creatorForm.languages}
@@ -1773,7 +1766,7 @@ function CulturalBackgroundSelect({
   return (
     <div className="mobile-field cultural-background-field">
       <span>Cultural Background</span>
-      <p className="field-helper">Select all that apply.</p>
+      <p className="field-helper">Optional. Select all that apply, leave blank or choose &quot;Prefer not to say&quot;. Consent is confirmed at the final step.</p>
       <div className="multi-select-shell">
         <button
           aria-expanded={isOpen}

@@ -24,9 +24,8 @@ async function registration(change = {}, file) {
   const metadata = {
     form: "creator",
     submissionId: randomUUID(),
-    policyVersion: "1.0",
+    policyVersion: "1.1",
     consent: { privacy: true, contact: false, adult: true },
-    culturalConsent: false,
     payload: {
       first_name: "Fixture",
       last_name: "Registration",
@@ -39,7 +38,7 @@ async function registration(change = {}, file) {
       interests: ["Beauty"],
       platforms: ["Instagram"],
       social_handles: { Instagram: "fixture" },
-      cultural_background: [],
+      cultural_background: ["European", "North African"],
       languages: ["English"],
       insights: { rate_card: { instagram_story: "500" } },
       collaboration_types: ["Paid"],
@@ -240,6 +239,7 @@ async function registration(change = {}, file) {
     400,
   );
   assert.equal((await registration({ policyVersion: "0.9" })).status, 400);
+  assert.equal((await registration({ policyVersion: "1.0" })).status, 400);
   assert.equal(
     (await registration({}, new Blob(["not an image"], { type: "image/png" })))
       .status,
@@ -289,11 +289,25 @@ async function registration(change = {}, file) {
   assert.equal(saved.consent_contact, false);
   assert.equal(saved.consent_privacy, true);
   assert.equal(saved.age_confirmed_18, true);
-  assert.equal(saved.privacy_policy_version, "1.0");
+  assert.deepEqual(saved.cultural_background, ["European", "North African"]);
+  assert.equal(saved.consent_cultural_background, true);
+  assert.equal(saved.privacy_policy_version, "1.1");
   assert.ok(saved.consented_at.endsWith("Z"));
   checks.push(
-    "Contact opt-out registration works and consent is stored separately",
+    "Cultural selections submit with the explicit final consent in policy 1.1; contact opt-out is preserved",
   );
+  for (const backgrounds of [[], ["Prefer not to say"]]) {
+    assert.equal((await registration({
+      payload: { ...saved, first_name: "OptionalCulture", cultural_background: backgrounds },
+    })).status, 201);
+    state = await (await fetch("http://127.0.0.1:4999/__test/state")).json();
+    const optional = state.creator_applications.at(-1);
+    assert.deepEqual(optional.cultural_background, backgrounds);
+    assert.equal(optional.consent_cultural_background, false);
+  }
+  assert.equal((await registration({
+    payload: { ...saved, cultural_background: ["European", "Prefer not to say"] },
+  })).status, 400);
   const beforeFiles = state.storage.length;
   await fetch("http://127.0.0.1:4999/__test/fail-insert", { method: "POST" });
   const failed = await registration();
@@ -343,7 +357,7 @@ async function registration(change = {}, file) {
       await request("/api/member", {
         action: "confirm",
         token: "a".repeat(43),
-        policyVersion: "1.0",
+        policyVersion: "1.1",
         consent: { privacy: true, adult: false },
       })
     ).status,

@@ -201,21 +201,16 @@ export async function POST(request: Request) {
         )
       )
         throw new ApiError(400, "Invalid cultural background selection.");
-      const sensitiveBackground = backgrounds.some(
-        (value) => value !== "Prefer not to say",
-      );
       if (backgrounds.includes("Prefer not to say") && backgrounds.length > 1)
         throw new ApiError(
           400,
           "Choose a cultural background or Prefer not to say.",
         );
-      if (sensitiveBackground && input.culturalConsent !== true)
-        throw new ApiError(
-          400,
-          "Please confirm cultural-background consent, or leave that optional field blank.",
-        );
-      payload.consent_cultural_background =
-        sensitiveBackground && input.culturalConsent === true;
+      // Version 1.1's required final checkbox explicitly covers a voluntarily
+      // supplied cultural background. Privacy consent was verified above.
+      payload.consent_cultural_background = backgrounds.some(
+        (value) => value !== "Prefer not to say",
+      );
       if (
         payload.advertiser_permit_expiry &&
         !/^\d{4}-\d{2}-\d{2}$/.test(String(payload.advertiser_permit_expiry))

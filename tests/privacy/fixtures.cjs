@@ -59,7 +59,7 @@ const state = {
     },
   ],
   member_privacy_settings: [
-    { id: true, policy_version: "1.0", server_access_only: true },
+    { id: true, policy_version: "1.1", server_access_only: true },
   ],
   member_audit_log: [],
   member_consent_records: [],

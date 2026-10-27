@@ -3,6 +3,59 @@
 Derniere mise a jour : 27 octobre 2026. Fuseau de reference : Europe/Paris.
 Memoire de reprise pour un nouveau chat ; le code reste la reference du fonctionnement.
 
+### Evolution suivante autorisee : politique et publication directe
+
+- Le fondateur autorise desormais le push sur main apres validation des
+  modifications demandees, sans reconfirmation ; Hostinger deploie automatiquement.
+  Cela remplace le mandat documentaire precedent pour cette intervention.
+- Cultural Background reste facultatif et multiselect, sans case dans Profile.
+  La case finale Privacy obligatoire contient maintenant la declaration explicite
+  pour l'origine volontairement renseignee ; contact reste separe et facultatif.
+- Politique 1.1 du 27 octobre 2026 : acceptation active obligatoire pour les deux
+  formulaires, utilisation culturelle facultative expliquee, retrait possible.
+  Nouvelle version conservee dans les consentements ; anciens profils non convertis.
+- API : consentement culturel vrai seulement si une vraie origine est renseignee
+  ET si la case finale de la version 1.1 a ete acceptee ; sinon faux.
+- `supabase-privacy-policy-v1-1.sql` ne change que la version active dans
+  `member_privacy_settings`, avec garde de version et execution idempotente.
+  Aucun schema, droit, cron, secret ni consentement historique a modifier.
+- Fichiers : formulaire, ConsentBlock, API registration, lib/privacy, texte et
+  metadata /privacy, fixtures/tests API et SQL, script de version, documents de reprise.
+- Tests : build Webpack et TypeScript passes en copie isolee ; 19 groupes HTTP
+  passes avec origine multiple, champ vide et Prefer not to say ; 14 groupes SQL
+  passes incluant transition 1.1, idempotence et preservation des anciens choix.
+  Politique 1.1 controlee dans le navigateur local. Aucun email reel envoye.
+- Publication et synchronisation Supabase : en cours, a confirmer apres execution.
+- Limite : coherence technique testee, pas de certification juridique du regroupement
+  des consentements. La recette navigateur Creator complete avec upload reste ouverte.
+
+### Intervention locale suivante : Cultural Background (27/10/2026)
+
+- Nouvelle demande explicite du fondateur : garder le champ et ses choix,
+  retirer sa case de consentement distincte et permettre l'envoi sans cette case.
+  Cette decision remplace l'ancienne exigence de case culturelle decrite plus bas
+  et dans AGENTS.md pour ce parcours.
+- `app/N5ClubPlatform.tsx` : case, etat et blocage client retires ; multiselect
+  facultatif et choix exclusif Prefer not to say conserves.
+- `app/api/registration/route.ts` : blocage de consentement culturel retire ;
+  selections conservees, `consent_cultural_background=false` sans consentement
+  fabrique. Privacy, age 18+, contact facultatif et photo obligatoire inchanges.
+- Les scripts SQL du depot n'imposent pas cette case ; aucune migration ecrite
+  ni executee. Le schema reel de production n'a pas ete recontrole.
+- `tests/privacy/api.cjs` : inscription avec European et North African sans
+  consentement culturel, verification des choix enregistres et du consentement false.
+- Validation : build Webpack et TypeScript reussis dans
+  `outputs/cultural-background-validation/`, avec certificats systeme Node
+  (`--use-system-ca`) ; 19 groupes HTTP passes contre fixtures locales.
+  Pas de recette navigateur effectuee. Premiere tentative de build bloquee
+  par acces Windows, puis telechargement des polices bloque par certificat
+  avant la relance reussie. Aucun changement de dependances.
+- Point ouvert avant publication : la politique officielle annonce encore un
+  consentement explicite pour le traitement culturel. Texte laisse intact ;
+  la suppression de la case ne constitue pas une validation de conformite.
+- Aucun commit, push, deploiement, envoi email ou changement de production.
+  `tsconfig.json` et les fichiers non suivis preexistants preserves.
+
 ## 1. Situation immediate
 
 | Sujet | Etat constate |

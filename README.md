@@ -11,7 +11,11 @@ Site : <https://n5club.ae>.
    sauvegardes, problemes ouverts et prochaines etapes.
 3. Le code concerne et les briefs du fondateur, si disponibles.
 
-**Point de reprise : 27 octobre 2026.** Derniere version applicative publiee :
+**Point de reprise : 27 octobre 2026.** Nouvelle autorisation du fondateur :
+publier les modifications demandees apres validation, puis deploiement automatique
+Hostinger. Evolution en cours : politique 1.1 du 27 octobre et consentement culturel
+dans la case finale ; voir l'etat courant dans `ETAT_DU_PROJET.md`.
+Derniere version applicative publiee avant cette intervention :
 `0b901c24ff1a220742d8124511bd7c25152301ac`. La preparation documentaire est
 conservee localement, sans push et sans deploiement. Ne pas confondre le commit
 documentaire de reprise avec une nouvelle version du site.
@@ -45,7 +49,7 @@ aussi dans la politique officielle fournie par le fondateur.
 | `/` | Landing, questionnaires Creator / Business et confirmations |
 | `/admin` | Candidatures, demandes, exports et confidentialite |
 | `/sales` | CRM : prospects, attribution, activites et relances |
-| `/privacy` | Texte officiel, version 1.0 du 26 octobre 2026 |
+| `/privacy` | Politique mise a jour avec accord du fondateur, version 1.1 du 27 octobre 2026 |
 | `/membership#token=...` | Lien individuel temporaire de confirmation/retrait |
 
 Les inscriptions passent par `/api/registration`. Les fichiers sont transferes

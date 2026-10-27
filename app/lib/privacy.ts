@@ -1,5 +1,5 @@
-export const PRIVACY_POLICY_VERSION = "1.0";
-export const PRIVACY_EFFECTIVE_DATE = "26 October 2026";
+export const PRIVACY_POLICY_VERSION = "1.1";
+export const PRIVACY_EFFECTIVE_DATE = "27 October 2026";
 export const PURPOSE_NOTE = "Used to match you with suitable collaborations.";
 
 export type ConsentChoices = {
