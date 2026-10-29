@@ -4,6 +4,10 @@ Application professionnelle de mise en relation entre creators et businesses,
 avec inscription publique, administration des candidatures et CRM commercial.
 Site : <https://n5club.ae>.
 
+Connexion commerciale Claude Desktop preparee :
+[guide et limites](integrations/claude-desktop/README.md).
+Elle reste desactivee par defaut ; aucune ouverture de donnees par le seul deploy.
+
 ## Lire avant de reprendre
 
 1. [AGENTS.md](AGENTS.md) : regles de travail et precautions.

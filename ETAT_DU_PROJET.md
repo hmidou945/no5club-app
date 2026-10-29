@@ -1,7 +1,110 @@
 # Etat du projet N5 CLUB
 
-Derniere mise a jour : 27 octobre 2026. Fuseau de reference : Europe/Paris.
+Derniere mise a jour : 29 octobre 2026. Fuseau de reference : Europe/Paris.
 Memoire de reprise pour un nouveau chat ; le code reste la reference du fonctionnement.
+
+### 29 octobre : connexion Claude Sales preparee, acces reel non active
+
+- Demande explicite du fondateur : realiser la connexion commerciale attendue
+  par son associee. Elle utilisera un autre compte qu'Alicia ; son email n'a pas
+  encore ete fourni. Decision expliquee : cle technique Claude separee et
+  revocable, rattachee a un humain Sales actif, pas de faux compte admin autonome.
+- Architecture retenue : MCP local stdio sur son PC, API HTTPS bornee du site,
+  fonction SQL serveur. Aucun login PostgreSQL, mot de passe Sales ou secret
+  Supabase sur son PC. Huit outils CRM, aucun outil Creator ni envoi/suppression.
+  C'est une alternative bornee a l'option B du message ; pas le connecteur OAuth
+  complet avec boutons Approve & send du PDF.
+- Fichiers : app/api/claude-sales/route.ts, supabase-claude-sales-setup.sql,
+  integrations/claude-desktop/ (connecteur, generation privee de cle, guide,
+  proposition de texte Privacy), tests/claude-sales/ ; variable exemple
+  CLAUDE_SALES_ENABLED=false. Aucune cle generee pour la production.
+- SQL prepare, NON applique. Aucun droit de production ni variable serveur
+  modifies. Migration sans connexion active ; seul service_role peut appeler
+  le courtier SQL, les nouvelles tables sont privees avec RLS. Comptes commerciaux
+  et managers limites a leurs leads ; fondateur seul transversal. Expiration
+  par defaut 30 jours, revocation, audit avec humain et connexion.
+- Ecarts documentes : nouveaux leads New (statut existant), notes dans activites
+  Other ; next_step/lost_reason dans schema prive. Brouillons consultables dans
+  Claude, pas de nouvel ecran Sales. Drapeau do_not_contact gere par admin SQL,
+  immutable via Claude ; Lost et Not Interested bloquent aussi les brouillons.
+  Import CSV 461 prospects et outils Creator non realises dans ce perimetre.
+- Validation executee : tests/claude-sales/sql.test.mjs (PGlite, migration rejouee,
+  huit outils, attribution/manager, refus hors perimetre, doublons, blocage contact,
+  expiration, revocation, compte inactif et grants), api.test.mjs (mocks sans reseau,
+  feature gate, auth, taille, hash et erreurs), integrations/claude-desktop/test.mjs
+  (SDK MCP, validation et vrai lancement stdio), ESLint route, build Next webpack
+  dans copie isolee outputs/cultural-background-validation. Tous passes.
+- Reste avant activation : identite du compte humain, accord sur les droits,
+  validation conditions Anthropic et information Privacy (proposition separee,
+  politique officielle inchangee), installation PC, generation locale de cle,
+  migration et empreinte d'activation, variable serveur et recette reelle.
+- Publication du code inactif : a consigner apres push et controle HTTP.
+
+### 28 octobre : comparaison hebergement, aucune migration engagee
+
+- Le fondateur demande de verifier faisabilite Hostinger (photos, espace,
+  fiabilite) et avantages de Supabase avant de choisir, pas de migrer.
+- Pack Business confirme dans hPanel. Quota contractuel et espace libre exacts
+  non obtenus : details Hostinger sans affichage exploitable. Reference publique
+  actuelle : 50 Go disque pour l'offre Web Node.js, 3 Go par base MySQL ; ces
+  nombres ne sont pas une mesure de l'espace disponible du compte.
+- Point bloquant a lever : selon la documentation Hostinger, hbuilds/public_html
+  sont remplaces par les deploiements ; stockage prive persistant des uploads,
+  acces runtime et restauration des sauvegardes a valider hors production.
+- Supabase Pro garde Auth, RLS, liens signes, fichiers prives et SQL actuels ;
+  supprime la pause pour inactivite. Ce n'est pas une garantie zero panne.
+  Les sauvegardes DB Pro n'incluent pas les photos/PDF Storage.
+- Audit et sources : outputs/reprise-2026-10-27/comparatif-hebergement-2026-10-28.md.
+  Aucune fonctionnalite, base, variable, droit, abonnement ou deploy modifie.
+
+### 28 octobre : diagnostic du refus Admin pour le compte Sales signale
+
+- Capture du fondateur : compte Alicia utilise sur Admin login (/admin).
+- Controle Supabase en lecture seule : compte Auth present, email confirme,
+  compte non banni, profil Sales actif ; aucun member_operator actif ni entree
+  dans l'ancienne allowlist admin pour ce compte.
+- Le code /admin exige un member_operator actif ; la page /sales utilise le
+  profil Sales. Le compte doit donc utiliser /sales pour le CRM commercial.
+- Aucun mot de passe lu, teste ou modifie. Le message generique ne permet pas
+  d'exclure un autre echec Auth sans une connexion reelle sur le bon portail.
+- Aucun droit ajoute, aucune promotion, suppression ou recreation de compte.
+  Aucun changement applicatif, push ou deploiement pour ce diagnostic.
+
+### 28 octobre : nettoyage des essais termine apres confirmation explicite
+
+- Le fondateur confirme que toutes les inscriptions actuelles sont des tests,
+  puis identifie les deux tables par captures : Creator ET Business.
+- Inventaire en lecture seule : 22 creator_applications, 7 business_requests,
+  34 objets dans creator-uploads (26 encore lies aux profils, 8 non lies).
+  Comptes a conserver : 1 member_operator et 2 sales_profiles ; Auth/admin/CRM
+  et reglages de confidentialite hors du perimetre de suppression.
+- Script de suppression prepare dans outputs/reprise-2026-10-27/
+  suppression-tests-2026-10-28-a-confirmer.sql, sans donnees de membre.
+  Garde par nombre ET empreinte des identifiants ; arret si inventaire change.
+  La suppression physique des fichiers reste a faire via Storage, pas par SQL
+  sur storage.objects. Aucun cron de maintenance a activer pour cette tache.
+- Confirmation finale recue du fondateur avant execution : 22 Creator, 7 Business
+  et 34 fichiers. Script garde execute dans Supabase ; audit agrege ajoute.
+  Les triggers ont retire les consentements/jetons/listes/taches lies aux profils.
+- Fichiers physiquement supprimes par l'interface Storage, dossiers insight-files,
+  profile-photos et rate-cards. Bucket creator-uploads conserve et prive.
+- Nettoyage de member_file_deletions : une premiere requete trop large a ete
+  refusee par revue automatique avant execution. Requete remplacee par garde
+  exigeant exactement 34 chemins et la meme empreinte que les fichiers confirmes
+  (`68078ad674d83d54a7b8953053f41c80`), ainsi que Storage vide. Controle puis
+  execution reussis ; aucune autre demande de suppression effacee.
+- Resultat final verifie : 0 Creator, 0 Business, 0 objet Storage, 0 tache de
+  suppression fichier ; 1 operateur et 2 profils Sales conserves. Tables, Auth,
+  CRM, reglages et droits conserves. Aucun cron active.
+- Capture sans donnees de membres, realisee APRES vidage du bucket :
+  outputs/reprise-2026-10-27/bucket-tests-vide-2026-10-28.png.
+- Revue automatique : enregistrement d'une capture Supabase refuse car risque
+  de donnees personnelles. Capture abandonnee ; inventaire sans export poursuivi.
+- Supabase : offre Pro ouverte dans Billing de l'organisation N5 CLUB,
+  prix affiche "From $25.00 / month" (USD, pas un prix fixe en EUR). Aucun
+  clic final d'achat ni abonnement active. L'organisation est encore Free.
+  Page laissee au fondateur pour verifier taxes/conversion et payer lui-meme.
+- Pas de modification applicative, commit, push ou deploiement pour cet inventaire.
 
 ### Derniere demande : nouveau texte integral fourni par le fondateur
 
@@ -27,7 +130,18 @@ Memoire de reprise pour un nouveau chat ; le code reste la reference du fonction
   reussi ; 16 groupes SQL passes, dont preservation des consentements historiques.
   Build Webpack et TypeScript passes en copie isolee ; 19 groupes HTTP passes.
   Navigateur local : nouveau texte present, 12 titres de section dans h2/strong.
-  Publication : preparee apres validation, resultat final a consigner.
+  Publication terminee : commit `cd171a9c4f3f8f47619bb23175df3b246a489fd2`
+  pousse sur main. Texte public compare mot pour mot a la piece jointe apres
+  deploiement ; 12 titres h2/strong confirmes dans le navigateur de production.
+- Supabase : revision `1.0-2026-10-27-profile-sharing` activee apres apparition
+  du nouveau texte en ligne ; resultat controle avec `server_access_only=true`.
+  Aucun membre ni consentement historique reecrit.
+- Six bundles publics controles : nouvelle phrase Privacy et revision unique
+  presentes, aucune case culturelle distincte. Pas de soumission fictive en production.
+  Capture `outputs/reprise-2026-10-27/politique-fournie-publiee.png` ; archive
+  `code-politique-fournie.bundle` creee et verifiee dans ce meme dossier.
+  Serveurs locaux de validation arretes. Ce resultat final reste local apres le
+  push pour eviter un second deploiement purement documentaire.
 - Nouvelle politique fournie, pas de validation juridique effectuee ; aucun
   changement de permissions, cron, SMTP, analytics, IA ou partage des profils.
 
