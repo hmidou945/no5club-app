@@ -1,7 +1,41 @@
 # Etat du projet N5 CLUB
 
-Derniere mise a jour : 29 octobre 2026. Fuseau de reference : Europe/Paris.
+Derniere mise a jour : 30 octobre 2026. Fuseau de reference : Europe/Paris.
 Memoire de reprise pour un nouveau chat ; le code reste la reference du fonctionnement.
+
+### 30 octobre : serveur Claude prepare, paquet Windows pour le compte choisi
+
+- Le fondateur choisit explicitement admin@n5club.ae, puis demande de poursuivre.
+  Verification Supabase en lecture seule : profil Sales actif, Auth lie,
+  role founder_admin. Son perimetre couvre TOUS les prospects commerciaux,
+  coordonnees professionnelles comprises. Pas seulement des leads attribues.
+  La cle reste individuelle, mais l'audit Sales sera attribue a ce compte
+  partage ; cela ne suffit pas a identifier quelle personne utilise son login.
+- Deploiement du commit 20b91db confirme par POST public : 503 avec le message
+  exact "Claude Sales connection is not enabled." La route est en ligne,
+  verrouillee. Aucune donnee de prospect transmise a Anthropic.
+- supabase-claude-sales-setup.sql applique avec succes dans le projet existant,
+  apres nouvel essai PGlite passe et comparaison integrale du texte dans
+  l'editeur. Preparation interne uniquement, aucune connexion autorisee creee.
+  Controle live : schema installe, 0 connexion, 0 active, execution serveur oui,
+  anon/authenticated non, RLS active sur les trois tables privees.
+  Variable Hostinger non modifiee ; aucune cle ni mot de passe genere pour elle.
+- Ajout du lanceur prepare-windows.cmd. Paquet personnalise Windows, compte
+  deja renseigne, sans secret : outputs/N5-CLAUDE-INSTALL-WINDOWS.zip.
+  Guide anglais START-HERE.txt et preuves dans outputs/claude-handoff-2026-10-30/.
+  La politique proposee distingue maintenant fondateur et compte commercial.
+  Politique officielle inchangee.
+- A faire sur SON PC : installer Claude Desktop et Node LTS, extraire dans un
+  dossier prive stable, lancer INSTALL-N5-CLAUDE.cmd, renvoyer uniquement
+  private-access/activation.sql (empreinte). Ne jamais envoyer connection.env.
+  Les fichiers generes ne sont pas dans le paquet remis.
+- Avant acces reel : confirmer son type de compte Claude et les conditions de
+  traitement/information Privacy ; confirmer l'ouverture du perimetre fondateur
+  lors de l'activation de l'empreinte. Ensuite seulement activer cote serveur,
+  fusionner la config Claude Desktop et faire la recette sans envoi.
+- Verification code : PGlite SQL passe ; node --check sur generateur et serveur.
+  Le lanceur n'a pas ete execute sur le PC de l'associee ; installation et recette
+  utilisateur non realisees. La fermeture HTTP et les grants sont verifies live.
 
 ### 29 octobre : connexion Claude Sales preparee, acces reel non active
 
@@ -38,7 +72,9 @@ Memoire de reprise pour un nouveau chat ; le code reste la reference du fonction
   validation conditions Anthropic et information Privacy (proposition separee,
   politique officielle inchangee), installation PC, generation locale de cle,
   migration et empreinte d'activation, variable serveur et recette reelle.
-- Publication du code inactif : a consigner apres push et controle HTTP.
+- Commit `20b91db`, pousse sur main le 29 octobre. Publication Git terminee ;
+  controles HTTP successifs encore 404. Deploiement Hostinger non confirme,
+  ne pas annoncer la nouvelle route en ligne avant un controle concluant.
 
 ### 28 octobre : comparaison hebergement, aucune migration engagee
 

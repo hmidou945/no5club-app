@@ -8,8 +8,9 @@ du contrat et des reglages du compte Claude utilise par l'associee :
 
 > Anthropic (Claude), when our authorised sales staff use an AI assistant to
 > organise business prospects and prepare follow-up notes and message drafts.
-> The assistant can access the business lead details and follow-up history
-> assigned to that staff member. It does not receive creator registration
+> The assistant can access business lead details and follow-up history within
+> that staff member's permissions; founder accounts can access all business leads.
+> It does not receive creator registration
 > profiles or uploaded files through this connection, and it cannot send
 > messages or delete records. A staff member reviews and sends any message.
 

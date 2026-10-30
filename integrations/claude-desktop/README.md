@@ -6,6 +6,12 @@ donne ni mot de passe Sales, ni cle Supabase. Aucun abonnement supplementaire de
 base n'est necessaire pour ce connecteur ; les conditions du compte Claude
 restent celles de son fournisseur.
 
+Etat verifie le 30 octobre : route deployee mais desactivee, migration privee
+installee, aucune connexion creee. Le compte choisi par le fondateur est
+admin@n5club.ae (founder_admin) : ce compte voit tous les prospects commerciaux.
+Le paquet Windows personnalise est remis separement, sans secret. L'installation
+sur le PC de l'associee et l'activation reelle restent a faire.
+
 ## Ce qui fonctionne dans le code
 
 Huit outils : recherche de prospects, fiche et historique, modification des
