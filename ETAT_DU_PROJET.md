@@ -3,6 +3,18 @@
 Derniere mise a jour : 30 octobre 2026. Fuseau de reference : Europe/Paris.
 Memoire de reprise pour un nouveau chat ; le code reste la reference du fonctionnement.
 
+### 30 octobre : correction de plateforme, paquet Mac
+
+- Le fondateur precise que son associee est sur Mac : macOS, pas iOS.
+  Ne pas lui transmettre le lanceur Windows.
+- Lanceur prepare-macos.command, guide anglais et paquet personnalise
+  outputs/N5-CLAUDE-INSTALL-MAC.zip. Compte deja renseigne ; aucun secret inclus.
+  Generation sur son Mac, partage de la seule empreinte activation.sql.
+- Pas de modification serveur/Supabase/Privacy ni activation. Recette sur son
+  Mac encore a faire ; conditions Claude et perimetre a confirmer a l'activation.
+- Archive verifiee : 11 fichiers, aucun fichier de credentials, scripts en LF
+  avec permissions Unix. Pas de validation d'execution native macOS disponible.
+
 ### 30 octobre : serveur Claude prepare, paquet Windows pour le compte choisi
 
 - Le fondateur choisit explicitement admin@n5club.ae, puis demande de poursuivre.
@@ -36,6 +48,9 @@ Memoire de reprise pour un nouveau chat ; le code reste la reference du fonction
 - Verification code : PGlite SQL passe ; node --check sur generateur et serveur.
   Le lanceur n'a pas ete execute sur le PC de l'associee ; installation et recette
   utilisateur non realisees. La fermeture HTTP et les grants sont verifies live.
+- Lanceur et documentation pousses sur main : commit bd0e144. Le deploiement
+  verifie ci-dessus est celui du connecteur 20b91db ; pas de changement runtime
+  dans bd0e144 (lanceur PC et documentation uniquement).
 
 ### 29 octobre : connexion Claude Sales preparee, acces reel non active
 

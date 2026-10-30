@@ -1,4 +1,4 @@
-# N5 CLUB — connexion Claude Desktop (Windows)
+# N5 CLUB — connexion Claude Desktop (Windows et macOS)
 
 Version preparee : 29 octobre 2026. Connecteur local MCP, API HTTPS limitee du
 site, base CRM existante. Ce paquet ne connecte pas Claude a PostgreSQL et ne lui
@@ -63,6 +63,16 @@ n'est creee par la migration.
    prospect tiers, sans creer de faux membre en production ni envoyer de message.
 
 ## Sur le PC de l'associee
+
+Correction du fondateur le 30 octobre : son associee utilise un Mac (macOS),
+pas Windows ni iOS. Paquet personnalise : outputs/N5-CLAUDE-INSTALL-MAC.zip.
+Lancer INSTALL-N5-CLAUDE.command avec /bin/bash dans Terminal. Le lanceur
+prepare-macos.command verifie Node/npm et protege les fichiers generes par umask
+077. Le generateur et le serveur Node sont communs aux deux plateformes.
+Configuration Mac : ~/Library/Application Support/Claude/claude_desktop_config.json.
+Le lanceur n'a pas encore ete execute sur son Mac ; aucune activation deduite.
+
+Instructions Windows conservees pour les autres postes :
 
 Installer Node.js 22.13 ou plus recent et utiliser Claude Desktop avec les
 serveurs MCP locaux autorises. Extraire ce dossier dans un emplacement prive

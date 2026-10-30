@@ -1,4 +1,4 @@
-// Run on the associate's Windows PC. Secrets remain in a local private folder.
+// Run on the associate's Mac or Windows computer. Secrets remain local.
 import { randomBytes, createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
