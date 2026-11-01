@@ -24,7 +24,7 @@ async function registration(change = {}, file) {
   const metadata = {
     form: "creator",
     submissionId: randomUUID(),
-    policyVersion: "1.0-2026-10-27-profile-sharing",
+    policyVersion: "1.0-2026-11-01-collaboration-content-ai",
     consent: { privacy: true, contact: false, adult: true },
     payload: {
       first_name: "Fixture",
@@ -242,6 +242,7 @@ async function registration(change = {}, file) {
   assert.equal((await registration({ policyVersion: "1.0" })).status, 400);
   assert.equal((await registration({ policyVersion: "1.1" })).status, 400);
   assert.equal((await registration({ policyVersion: "1.2" })).status, 400);
+  assert.equal((await registration({ policyVersion: "1.0-2026-10-27-profile-sharing" })).status, 400);
   assert.equal(
     (await registration({}, new Blob(["not an image"], { type: "image/png" })))
       .status,
@@ -293,7 +294,7 @@ async function registration(change = {}, file) {
   assert.equal(saved.age_confirmed_18, true);
   assert.deepEqual(saved.cultural_background, ["European", "North African"]);
   assert.equal(saved.consent_cultural_background, false);
-  assert.equal(saved.privacy_policy_version, "1.0-2026-10-27-profile-sharing");
+  assert.equal(saved.privacy_policy_version, "1.0-2026-11-01-collaboration-content-ai");
   assert.ok(saved.consented_at.endsWith("Z"));
   checks.push(
     "Cultural selections submit without cultural-specific consent; no consent is fabricated and contact opt-out is preserved",
@@ -359,7 +360,7 @@ async function registration(change = {}, file) {
       await request("/api/member", {
         action: "confirm",
         token: "a".repeat(43),
-        policyVersion: "1.0-2026-10-27-profile-sharing",
+        policyVersion: "1.0-2026-11-01-collaboration-content-ai",
         consent: { privacy: true, adult: false },
       })
     ).status,

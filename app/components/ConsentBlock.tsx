@@ -30,7 +30,9 @@ export function ConsentBlock({
           <a href="/privacy" target="_blank" rel="noopener noreferrer">
             Privacy Policy
           </a>
-          , including that my creator profile may be shown to businesses for collaborations.
+          {creator
+            ? ", including that my creator profile may be shown to businesses for collaborations, and that content I share from collaborations may be shown on N°5 CLUB's Instagram and website with credit."
+            : ", including that my creator profile may be shown to businesses for collaborations."}
         </span>
       </label>
       {creator && (

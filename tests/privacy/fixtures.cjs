@@ -59,7 +59,7 @@ const state = {
     },
   ],
   member_privacy_settings: [
-    { id: true, policy_version: "1.0-2026-10-27-profile-sharing", server_access_only: true },
+    { id: true, policy_version: "1.0-2026-11-01-collaboration-content-ai", server_access_only: true },
   ],
   member_audit_log: [],
   member_consent_records: [],

@@ -116,6 +116,16 @@ create policy "Legacy creator bucket access" on storage.objects for all to anon,
   assert.deepEqual((await pg.query(`select * from member_consent_records order by id`)).rows, historicConsents);
   await assert.rejects(pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version) values('1995-01-01',true,true,'1.2')`));
   await pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version) values('1995-01-01',true,true,'1.0-2026-10-27-profile-sharing')`);
+  const collaborationPolicy = await readFile(
+    new URL("../../supabase-privacy-policy-collaboration-content-ai.sql", import.meta.url), "utf8",
+  );
+  const consentsBeforeCollaboration = (await pg.query(`select * from member_consent_records order by id`)).rows;
+  await pg.exec(collaborationPolicy);
+  await pg.exec(collaborationPolicy);
+  assert.equal((await pg.query(`select policy_version from member_privacy_settings where id`)).rows[0].policy_version, "1.0-2026-11-01-collaboration-content-ai");
+  assert.deepEqual((await pg.query(`select * from member_consent_records order by id`)).rows, consentsBeforeCollaboration);
+  await assert.rejects(pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version) values('1995-01-01',true,true,'1.0-2026-10-27-profile-sharing')`));
+  await pg.exec(`insert into creator_applications(date_of_birth,consent_privacy,age_confirmed_18,privacy_policy_version) values('1995-01-01',true,true,'1.0-2026-11-01-collaboration-content-ai')`);
   console.log(
     JSON.stringify(
       {
@@ -138,6 +148,7 @@ create policy "Legacy creator bucket access" on storage.objects for all to anon,
           "Policy 1.1 transition is idempotent, preserves old consents and requires the new version for registrations",
           "Policy 1.2 preserves all historic consent records and accepts cultural selections without cultural consent",
           "Supplied profile-sharing policy uses a unique acceptance revision without reusing or modifying historic consents",
+          "Collaboration content and AI revision is idempotent, preserves historic consents and rejects the previous revision",
         ],
       },
       null,
