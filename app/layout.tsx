@@ -13,9 +13,23 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://n5club.ae"),
   title: "Nº5 CLUB - Member Platform",
   description: "Creator and business onboarding platform for Nº5 CLUB.",
   applicationName: "Nº5 CLUB",
+  openGraph: {
+    type: "website",
+    siteName: "Nº5 CLUB",
+    title: "Nº5 CLUB - Member Platform",
+    description: "Creator and business onboarding platform for Nº5 CLUB.",
+    images: [{ url: "/share-image-v1", width: 1200, height: 630, alt: "Nº5 CLUB" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Nº5 CLUB - Member Platform",
+    description: "Creator and business onboarding platform for Nº5 CLUB.",
+    images: ["/share-image-v1"],
+  },
   manifest: "/site.webmanifest",
   icons: {
     icon: [
