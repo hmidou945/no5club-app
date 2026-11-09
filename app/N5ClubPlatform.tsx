@@ -1059,7 +1059,7 @@ function CreatorStepScreen({
   const isLastStep = currentStepIndex === creatorSteps.length - 1;
 
   return (
-    <section className="flow-screen">
+    <section className={isLastStep ? "flow-screen creator-submit-step" : "flow-screen"}>
       <div className="flow-copy">
         <h1>{step.title}</h1>
         {step.helper && <p>{step.helper}</p>}

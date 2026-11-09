@@ -1721,6 +1721,26 @@ a:focus-visible {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0), var(--paper) 28%, var(--paper));
   }
 
+  .phone-frame:has(.creator-submit-step) {
+    overflow: visible;
+  }
+
+  .creator-submit-step {
+    gap: 16px;
+  }
+
+  .creator-submit-step .consent-block legend {
+    white-space: nowrap;
+  }
+
+  .creator-submit-step .flow-footer {
+    bottom: 0;
+    z-index: 1;
+    border-top: 1px solid var(--line);
+    padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+    background: var(--paper);
+  }
+
   .back-action {
     min-height: 38px;
     padding: 0 15px;
