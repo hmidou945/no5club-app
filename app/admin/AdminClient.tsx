@@ -4,6 +4,7 @@ import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
 import { useMemo, useState } from "react";
 import { AdminPrivacyTools, adminAction } from "./AdminPrivacyTools";
 import { MfaPanel, type PortalSession } from "../components/MfaPanel";
+import { FOLLOWER_RANGES } from "../lib/follower-ranges";
 import { MemberAccessContext, MemberFileButton } from "./MemberFiles";
 
 const SUPABASE_URL = "/api/supabase";
@@ -1192,6 +1193,8 @@ function getCreatorName(creator: CreatorApplication) {
 
 function parseAudienceNumber(value?: string) {
   if (!value) return 0;
+  const rangeStart = FOLLOWER_RANGES.get(value);
+  if (rangeStart !== undefined) return rangeStart;
   const normalized = value.trim().toLowerCase().replace(/,/g, ".");
   const number = parseFloat(normalized.replace(/[^0-9.]/g, ""));
   if (Number.isNaN(number)) return 0;

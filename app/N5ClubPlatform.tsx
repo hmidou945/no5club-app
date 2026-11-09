@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ConsentBlock } from "./components/ConsentBlock";
+import { FOLLOWER_RANGES } from "./lib/follower-ranges";
 import { emptyConsent, isAdultDate, PRIVACY_POLICY_VERSION, PURPOSE_NOTE, type ConsentChoices } from "./lib/privacy";
 
 type Path = "entry" | "creator" | "business" | "done";
@@ -593,7 +594,7 @@ export function N5ClubPlatform() {
       if (!profilePhotoFile) return "Please upload a profile photo.";
     }
     if (step.kind === "insights") {
-      if (!creatorForm.followers.trim()) return "Please enter your follower count.";
+      if (!FOLLOWER_RANGES.has(creatorForm.followers)) return "Please select your follower range.";
       if (!creatorForm.avgStoryViews.trim()) return "Please enter your average story views.";
       if (!creatorForm.avgReelViews.trim()) return "Please enter your average reel views.";
       if (!creatorForm.engagementRate.trim()) return "Please enter your engagement rate.";
@@ -1901,13 +1902,23 @@ function InsightsFields({
   return (
     <div className="stacked-flow">
       <p className="field-label">Instagram</p>
+      <fieldset>
+        <legend className="field-label">Followers</legend>
+        <div className="chip-group">
+          {Array.from(FOLLOWER_RANGES.keys(), (range) => (
+            <button
+              key={range}
+              type="button"
+              className={creatorForm.followers === range ? "chip selected" : "chip"}
+              aria-pressed={creatorForm.followers === range}
+              onClick={() => onUpdateCreator("followers", range)}
+            >
+              {range}
+            </button>
+          ))}
+        </div>
+      </fieldset>
       <div className="stat-grid">
-        <FormField
-          label="Followers"
-          onChange={(value) => onUpdateCreator("followers", value)}
-          placeholder="e.g. 82K"
-          value={creatorForm.followers}
-        />
         <FormField
           label="Avg. story views"
           onChange={(value) => onUpdateCreator("avgStoryViews", value)}
