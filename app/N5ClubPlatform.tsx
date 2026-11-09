@@ -1566,6 +1566,7 @@ function ChipGroup({
 }
 
 function FormField({
+  decimal = false,
   label,
   note,
   onChange,
@@ -1573,6 +1574,7 @@ function FormField({
   type = "text",
   value,
 }: {
+  decimal?: boolean;
   label: string;
   note?: string;
   onChange: (value: string) => void;
@@ -1587,8 +1589,16 @@ function FormField({
       <input
         aria-label={label}
         aria-describedby={note ? noteId : undefined}
+        inputMode={decimal ? "decimal" : undefined}
         onInput={type === "date" ? event => onChange(event.currentTarget.value) : undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          const nextValue = event.target.value;
+          if (!decimal) {
+            onChange(nextValue);
+          } else if (/^(?:\d+(?:[.,]\d*)?)?$/.test(nextValue)) {
+            onChange(nextValue.replace(",", "."));
+          }
+        }}
         placeholder={placeholder}
         type={type}
         value={value}
@@ -1932,15 +1942,17 @@ function InsightsFields({
           value={creatorForm.avgReelViews}
         />
         <FormField
-          label="Engagement rate"
+          decimal
+          label="Engagement rate (%)"
           onChange={(value) => onUpdateCreator("engagementRate", value)}
-          placeholder="e.g. 4.8%"
+          placeholder="e.g. 4.8"
           value={creatorForm.engagementRate}
         />
       </div>
       <p className="field-label audience-label">Audience</p>
       <div className="audience-grid">
         <FormField
+          decimal
           label="Female %"
           onChange={(value) =>
             onUpdateCreator("audienceGender", {
@@ -1952,6 +1964,7 @@ function InsightsFields({
           value={creatorForm.audienceGender.female}
         />
         <FormField
+          decimal
           label="Male %"
           onChange={(value) =>
             onUpdateCreator("audienceGender", {

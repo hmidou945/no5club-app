@@ -1195,6 +1195,9 @@ function parseAudienceNumber(value?: string) {
   if (!value) return 0;
   const rangeStart = FOLLOWER_RANGES.get(value);
   if (rangeStart !== undefined) return rangeStart;
+  if (value === "Under 1,000") return 0;
+  const previousRangeStart = value.match(/^([0-9,]+)(?:–[0-9,]+|\+)$/)?.[1];
+  if (previousRangeStart) return Number(previousRangeStart.replaceAll(",", ""));
   const normalized = value.trim().toLowerCase().replace(/,/g, ".");
   const number = parseFloat(normalized.replace(/[^0-9.]/g, ""));
   if (Number.isNaN(number)) return 0;
