@@ -33,12 +33,9 @@ export const metadata: Metadata = {
   manifest: "/site.webmanifest",
   icons: {
     icon: [
-      { url: "/favicon.svg?v=4", type: "image/svg+xml" },
-      { url: "/n5club-icon-192.png?v=4", sizes: "192x192", type: "image/png" },
-      { url: "/n5club-icon-512.png?v=4", sizes: "512x512", type: "image/png" },
+      { url: "/n5club-favicon-v5.png", sizes: "32x32", type: "image/png" },
     ],
-    shortcut: [{ url: "/favicon.svg?v=4", type: "image/svg+xml" }],
-    apple: [{ url: "/n5club-apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/n5club-apple-touch-icon.png?v=5", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
     title: "Nº5 CLUB",
