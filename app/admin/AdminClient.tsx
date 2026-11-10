@@ -1261,7 +1261,10 @@ function formatInsightValue(insights: Record<string, unknown> | null, key: strin
       male ? `Male ${male}%` : "",
     ].filter(Boolean).join(", ") || "-";
   }
-  return typeof value === "string" && value ? value : "-";
+  if (typeof value !== "string" || !value.trim()) return "-";
+  if (key === "engagement_rate") return `${value.trim().replace(/\s*%$/, "")}%`;
+  if (key === "avg_reel_views") return value.trim().replace(/\s*k$/i, "K");
+  return value;
 }
 
 function FileLinks({ creator }: { creator: CreatorApplication }) {

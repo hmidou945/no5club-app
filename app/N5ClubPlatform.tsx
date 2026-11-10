@@ -541,7 +541,7 @@ export function N5ClubPlatform() {
         social_handles: Object.fromEntries(Object.entries(creatorForm.socialHandles).filter(([platform]) => selectedPlatforms.includes(platform))),
         followers: { instagram: creatorForm.followers },
         insights: {
-          avg_story_views: creatorForm.avgStoryViews, avg_reel_views: creatorForm.avgReelViews,
+          avg_story_views: creatorForm.avgStoryViews, avg_reel_views: `${creatorForm.avgReelViews}K`,
           engagement_rate: creatorForm.engagementRate,
           audience_gender: { female: creatorForm.audienceGender.female, male: creatorForm.audienceGender.male },
           rate_card: {
@@ -1571,6 +1571,7 @@ function FormField({
   note,
   onChange,
   placeholder,
+  suffix,
   type = "text",
   value,
 }: {
@@ -1579,30 +1580,39 @@ function FormField({
   note?: string;
   onChange: (value: string) => void;
   placeholder: string;
+  suffix?: string;
   type?: string;
   value: string;
 }) {
   const noteId = useId();
+  const input = (
+    <input
+      aria-label={label}
+      aria-describedby={note ? noteId : undefined}
+      inputMode={decimal ? "decimal" : undefined}
+      onInput={type === "date" ? event => onChange(event.currentTarget.value) : undefined}
+      onChange={(event) => {
+        const nextValue = event.target.value;
+        if (!decimal) {
+          onChange(nextValue);
+        } else if (/^(?:\d+(?:[.,]\d*)?)?$/.test(nextValue)) {
+          onChange(nextValue.replace(",", "."));
+        }
+      }}
+      placeholder={placeholder}
+      type={type}
+      value={value}
+    />
+  );
   return (
     <label className="mobile-field">
       <span>{label}</span>
-      <input
-        aria-label={label}
-        aria-describedby={note ? noteId : undefined}
-        inputMode={decimal ? "decimal" : undefined}
-        onInput={type === "date" ? event => onChange(event.currentTarget.value) : undefined}
-        onChange={(event) => {
-          const nextValue = event.target.value;
-          if (!decimal) {
-            onChange(nextValue);
-          } else if (/^(?:\d+(?:[.,]\d*)?)?$/.test(nextValue)) {
-            onChange(nextValue.replace(",", "."));
-          }
-        }}
-        placeholder={placeholder}
-        type={type}
-        value={value}
-      />
+      {suffix ? (
+        <span className="field-with-suffix">
+          {input}
+          <small aria-hidden="true">{suffix}</small>
+        </span>
+      ) : input}
       {note && <small className="field-purpose" id={noteId}>{note}</small>}
     </label>
   );
@@ -1936,9 +1946,11 @@ function InsightsFields({
           value={creatorForm.avgStoryViews}
         />
         <FormField
-          label="Avg. reel views"
+          decimal
+          label="Avg. reel views (in thousands)"
           onChange={(value) => onUpdateCreator("avgReelViews", value)}
-          placeholder="e.g. 38K"
+          placeholder="e.g. 38"
+          suffix="K"
           value={creatorForm.avgReelViews}
         />
         <FormField

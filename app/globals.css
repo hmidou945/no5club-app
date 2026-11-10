@@ -499,7 +499,7 @@ button {
   gap: 7px;
 }
 
-.mobile-field span,
+.mobile-field span:not(.field-with-suffix),
 .field-label {
   margin: 0 0 8px;
   color: var(--muted);
@@ -524,6 +524,25 @@ button {
 .mobile-field input:focus {
   border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(198, 178, 127, 0.18);
+}
+
+.field-with-suffix {
+  position: relative;
+  min-width: 0;
+}
+
+.field-with-suffix input {
+  padding-inline-end: 42px;
+}
+
+.field-with-suffix small {
+  position: absolute;
+  inset-inline-end: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-weight: 800;
+  pointer-events: none;
 }
 
 .mobile-textarea {
