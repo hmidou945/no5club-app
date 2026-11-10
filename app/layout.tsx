@@ -22,13 +22,13 @@ export const metadata: Metadata = {
     siteName: "Nº5 CLUB",
     title: "Nº5 CLUB - Member Platform",
     description: "Creator and business onboarding platform for Nº5 CLUB.",
-    images: [{ url: "/share-image-v1", width: 1200, height: 630, alt: "Nº5 CLUB" }],
+    images: [{ url: "/share-image-v2", width: 1200, height: 630, type: "image/png", alt: "Nº5 CLUB" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Nº5 CLUB - Member Platform",
     description: "Creator and business onboarding platform for Nº5 CLUB.",
-    images: ["/share-image-v1"],
+    images: ["/share-image-v2"],
   },
   manifest: "/site.webmanifest",
   icons: {
