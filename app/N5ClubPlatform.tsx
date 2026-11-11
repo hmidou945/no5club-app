@@ -1805,7 +1805,10 @@ function CulturalBackgroundSelect({
                 aria-selected={value.includes(option)}
                 className="multi-select-option"
                 key={option}
-                onClick={() => toggleOption(option)}
+                onClick={() => {
+                  toggleOption(option);
+                  setIsOpen(false);
+                }}
                 role="option"
                 type="button"
               >
@@ -1869,7 +1872,10 @@ function LanguagesSelect({
                 aria-selected={value.includes(option)}
                 className="multi-select-option"
                 key={option}
-                onClick={() => toggleOption(option)}
+                onClick={() => {
+                  toggleOption(option);
+                  setIsOpen(false);
+                }}
                 role="option"
                 type="button"
               >
