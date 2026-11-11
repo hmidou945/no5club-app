@@ -822,8 +822,7 @@ function CreatorDetail({
 
       <div className="grid grid-cols-3 gap-0 border-b border-[#e8e3da] max-[980px]:grid-cols-1">
         <DetailSection title="Socials">
-          <p>{formatList(creator.platforms)}</p>
-          <p className="mt-2 text-[#6f6f6f]">{formatHandles(creator.social_handles)}</p>
+          <CreatorSocials platforms={creator.platforms} handles={creator.social_handles} />
         </DetailSection>
         <DetailSection title="Insights">
           <InsightRows creator={creator} />
@@ -1213,10 +1212,29 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-function formatHandles(handles: Record<string, string> | null) {
-  if (!handles) return "-";
-  const values = Object.values(handles).filter(Boolean);
-  return values.length ? values.join(", ") : "-";
+function CreatorSocials({
+  platforms,
+  handles,
+}: {
+  platforms: string[] | null;
+  handles: Record<string, string> | null;
+}) {
+  const socialPlatforms = new Set([
+    ...(platforms ?? []),
+    ...Object.keys(handles ?? {}).filter((platform) => handles?.[platform]),
+  ]);
+  if (!socialPlatforms.size) return <p>-</p>;
+
+  return (
+    <dl className="grid gap-2">
+      {Array.from(socialPlatforms, (platform) => (
+        <div key={platform}>
+          <dt className="inline font-semibold">{platform}:</dt>{" "}
+          <dd className="inline break-words text-[#6f6f6f]">{handles?.[platform] || "-"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function getInsightFilePaths(creator: CreatorApplication) {
