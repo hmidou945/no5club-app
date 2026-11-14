@@ -26,7 +26,10 @@ try {
   process.env.SUPABASE_URL='https://fixture.example.test';
   process.env.SUPABASE_SECRET_KEY='synthetic-server-key';
   const helpers=load('app/lib/supabase-server.ts',{'server-only':{},'next/server':{NextResponse:{json:(data,init)=>new Response(JSON.stringify(data),init)}}});
-  const {POST}=load('app/api/claude-sales/route.ts',{'../../lib/supabase-server':helpers});
+  const {POST}=load('app/api/claude-sales/route.ts',{
+    '../../lib/supabase-server':helpers,
+    '../../lib/claude-mailbox':{syncClaudeMailbox:async()=>({processed:1})},
+  });
   const token='n5claude_'+'a'.repeat(43);
   const make=(body,authorization=`Bearer ${token}`)=>new Request('https://local.example.test/api/claude-sales',{method:'POST',headers:{authorization},body:typeof body==='string'?body:JSON.stringify(body)});
   const body={tool:'search_leads',arguments:{limit:10}};

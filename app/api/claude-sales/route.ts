@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { ApiError, apiError, bearer, json, supabase } from "../../lib/supabase-server";
+import { syncClaudeMailbox } from "../../lib/claude-mailbox";
 
 export const runtime = "nodejs";
 
@@ -49,7 +50,19 @@ export async function POST(request: Request) {
         throw new ApiError(400, "Invalid fields, duplicate lead, or contact restriction. Ask a human to check.");
       throw new ApiError(503, "Sales connection temporarily unavailable.");
     }
-    return json({ data: await response.json() });
+    const data = await response.json();
+    if (["create_draft", "update_draft", "delete_draft"].includes(payload.tool) && data?.mailbox_pending) {
+      let mailbox = "pending";
+      if (process.env.CLAUDE_MAILBOX_ENABLED === "true") {
+        try {
+          if ((await syncClaudeMailbox(data.id)).processed === 1) mailbox = "checked";
+        } catch {
+          // The CRM operation is already committed. Keep the revision queued.
+        }
+      }
+      return json({ data: { ...data, mailbox } });
+    }
+    return json({ data });
   } catch (error) {
     return apiError(error);
   }

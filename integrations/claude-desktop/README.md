@@ -14,9 +14,9 @@ sur le PC de l'associee et l'activation reelle restent a faire.
 
 ## Ce qui fonctionne dans le code
 
-Huit outils : recherche de prospects, fiche et historique, modification des
-statuts/priorites/prochain suivi, ajout de prospect, ajout de note, creation et
-consultation de brouillons, synthese du pipeline. Limite : 100 resultats par
+Dix outils : recherche de prospects, fiche et historique, modification de
+l'e-mail ou du suivi, ajout de prospect, ajout de note, creation, consultation,
+modification et suppression de brouillons, synthese du pipeline. Limite : 100 resultats par
 appel ; pas d'export global automatique.
 
 Les commerciaux et managers ne voient que leurs prospects attribues. Seul le
@@ -24,11 +24,8 @@ fondateur voit l'ensemble. Chaque appel est journalise avec le compte humain et
 l'identifiant de connexion Claude. L'acces expire apres 30 jours par defaut,
 et la desactivation du compte Sales le bloque immediatement.
 
-Aucun outil Creator, suppression, envoi, approbation, changement de proprietaire,
-changement de coordonnees existantes, prix, contrat ou gestion de comptes.
-Le brouillon est a relire et copier manuellement par l'humain pour l'envoyer.
-La fonction d'envoi et les boutons Approve & send du brief complet ne font pas
-partie de cette premiere connexion.
+Le connecteur couvre le CRM Sales et les brouillons. La relecture et l'envoi
+s'effectuent manuellement dans Hostinger.
 
 Compatibilite CRM : un nouveau prospect est `New` (a verifier par un humain), car
 le CRM existant n'a pas de statut `To check`. Les notes vont dans l'historique
@@ -133,3 +130,32 @@ Fixtures synthetiques uniquement ; aucun appel a la production dans ces tests.
 La validation sur le PC de l'associee reste a faire.
 
 Protocole : https://ts.sdk.modelcontextprotocol.io/server
+## Brouillons e-mail Hostinger
+
+Mettre a jour le connecteur Desktop existant et redemarrer Claude. Le jeton
+Sales et son endpoint restent les memes. Le mot de passe IMAP ne doit pas
+etre ajoute au fichier Desktop `connection.env`.
+
+Appliquer la version mise a jour de `supabase-claude-sales-setup.sql` avant
+de distribuer le connecteur mis a jour. Dans l'environnement prive de
+Hostinger, configurer `CLAUDE_MAILBOX_PASSWORD` pour `contact@n5club.ae`,
+`CLAUDE_MAILBOX_SYNC_SECRET` (secret aleatoire d'au moins 32 caracteres),
+et activer `CLAUDE_MAILBOX_ENABLED=true` lors de la recette.
+
+`create_draft` attend `to_email` pour un e-mail. Les brouillons historiques
+sans destinataire restent dans le CRM jusqu'a ce qu'un destinataire soit
+renseigne par `update_draft`. Les outils de modification et suppression
+operent sur les brouillons de la connexion, dans son perimetre CRM.
+`mailbox: pending` signifie que le changement est enregistre dans le CRM
+et que sa copie Hostinger reste a synchroniser.
+
+Pour le rattrapage et le suivi des envois manuels, appeler periodiquement
+`POST /api/claude-mailbox/sync` avec le secret de synchronisation comme
+jeton Bearer. Le traitement examine jusqu'a 25 brouillons par appel.
+Configurer une cadence selon le nombre de brouillons actifs. Pour la
+recette, faire un brouillon interne, le retrouver dans Drafts, tester la
+modification et la suppression, puis envoyer manuellement un autre
+brouillon interne et relancer la synchronisation. Verifier que Hostinger
+conserve `X-N5-Draft-ID` dans Sent, y compris si l'objet a ete retouche.
+Le suivi passe un prospect New ou Not Contacted a Contacted et date
+l'activite Email Sent, en preservant les etapes CRM deja avancees.

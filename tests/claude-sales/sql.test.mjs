@@ -50,6 +50,35 @@ try {
   assert.equal(draft.status,'draft');
   assert.equal((await call(hashes.alice,'list_drafts')).length,1);
   assert.equal((await call(hashes.bob,'list_drafts')).length,0);
+  await call(hashes.alice,'update_lead',{lead_id:leadA,email:'clinic@example.test'});
+  assert.equal((await call(hashes.alice,'get_lead',{lead_id:leadA})).lead.email,'clinic@example.test');
+  await assert.rejects(call(hashes.alice,'update_lead',{lead_id:leadA,email:'a@example.test\r\nBcc: b@example.test'}),/Invalid email/);
+  const emailDraft = await call(hashes.alice,'create_draft',{
+    lead_id:leadA,channel:'email',body:'Fixture email',to_email:'clinic@example.test'
+  });
+  assert.equal(emailDraft.mailbox_pending,true);
+  await assert.rejects(call(hashes.bob,'delete_draft',{draft_id:emailDraft.id}),/Draft access denied/);
+  const claim = async id => (await pg.query('select public.claude_mailbox_claim($1) as job',[id])).rows[0].job;
+  const finish = async (job,sentAt=null) => (await pg.query(
+    'select public.claude_mailbox_finish($1,$2,$3,$4) as finished',
+    [job.id,job.mailbox_revision,job.mailbox_lease_until,sentAt]
+  )).rows[0].finished;
+  const firstJob = await claim(emailDraft.id);
+  assert.equal(firstJob.to_email,'clinic@example.test');
+  assert.equal(await claim(emailDraft.id),null);
+  await call(hashes.alice,'update_draft',{draft_id:emailDraft.id,subject:'New subject'});
+  assert.equal(await finish(firstJob),false);
+  await pg.query("update claude_private.drafts set mailbox_lease_until=now()-interval '1 second' where id=$1",[emailDraft.id]);
+  const editedJob = await claim(emailDraft.id);
+  assert.equal(editedJob.subject,'New subject');
+  assert.equal(await finish(editedJob,'2026-11-14T12:00:00Z'),true);
+  assert.equal(await claim(emailDraft.id),null);
+  const afterSend = await call(hashes.alice,'get_lead',{lead_id:leadA});
+  assert.equal(afterSend.drafts.find(item=>item.id===emailDraft.id).status,'sent');
+  assert.equal(afterSend.activities.filter(item=>item.activity_type==='Email Sent').length,1);
+  await assert.rejects(call(hashes.alice,'delete_draft',{draft_id:emailDraft.id}),/Draft cannot be modified/);
+  await call(hashes.alice,'delete_draft',{draft_id:draft.id});
+  assert.equal((await call(hashes.alice,'list_drafts')).some(item=>item.id===draft.id),false);
   await pg.exec(`insert into claude_private.lead_notes(lead_id,do_not_contact) values('${leadB}',true);
     update claude_private.lead_notes set do_not_contact=true where lead_id='${leadA}';`);
   await assert.rejects(call(hashes.alice,'create_draft',{lead_id:leadA,channel:'email',body:'Refused'}),/Contact prohibited/);

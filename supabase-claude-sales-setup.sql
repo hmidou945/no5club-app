@@ -33,6 +33,13 @@ create table if not exists claude_private.drafts (
 alter table claude_private.connections enable row level security;
 alter table claude_private.lead_notes enable row level security;
 alter table claude_private.drafts enable row level security;
+alter table claude_private.drafts add column if not exists to_email text;
+alter table claude_private.drafts add column if not exists sent_at timestamptz;
+alter table claude_private.drafts add column if not exists mailbox_revision uuid;
+alter table claude_private.drafts add column if not exists mailbox_synced_revision uuid;
+alter table claude_private.drafts add column if not exists mailbox_lease_until timestamptz;
+alter table claude_private.drafts drop constraint if exists drafts_status_check;
+alter table claude_private.drafts add constraint drafts_status_check check(status in ('draft','sent','deleted'));
 revoke all on all tables in schema claude_private from public, anon, authenticated;
 
 -- Only the website's server role can call this broker. Never grant it to clients.
@@ -63,10 +70,12 @@ begin
   allowed := case p_tool
     when 'search_leads' then array['text','status','category','priority','due_before','limit']
     when 'get_lead' then array['lead_id']
-    when 'update_lead' then array['lead_id','status','priority','next_date','next_step','lost_reason','notes']
+    when 'update_lead' then array['lead_id','status','priority','next_date','next_step','lost_reason','notes','email']
     when 'add_lead' then array['business_name','category','location','website','email','phone','contact_name']
     when 'log_activity' then array['lead_id','notes']
-    when 'create_draft' then array['lead_id','channel','subject','body']
+    when 'create_draft' then array['lead_id','channel','subject','body','to_email']
+    when 'update_draft' then array['draft_id','subject','body','to_email']
+    when 'delete_draft' then array['draft_id']
     when 'list_drafts' then array['lead_id','limit']
     when 'pipeline_summary' then array[]::text[]
     else null end;
@@ -116,7 +125,8 @@ begin
         select activity_type,outcome,note,created_at from public.sales_activities where sales_activities.lead_id=lead.id
         order by created_at desc limit 100) q),'[]'),
       'drafts',coalesce((select jsonb_agg(to_jsonb(q)) from (
-        select id,channel,subject,body,status,created_at from claude_private.drafts where drafts.lead_id=lead.id
+        select id,channel,subject,body,status,created_at,to_email,sent_at from claude_private.drafts
+        where drafts.lead_id=lead.id and status <> 'deleted'
         order by created_at desc limit 100) q),'[]'));
   elsif p_tool = 'pipeline_summary' then
     select coalesce(jsonb_agg(to_jsonb(q)),'[]') into result from (
@@ -140,7 +150,15 @@ begin
       p_args->>'contact_name',actor.id,'New') returning id into v_lead_id;
     result := jsonb_build_object('id',v_lead_id,'status','New','requires_human_check',true);
   elsif p_tool = 'update_lead' then
+    if p_args ? 'email' and (
+      jsonb_typeof(p_args->'email') <> 'string'
+      or length(p_args->>'email') > 254
+      or (p_args->>'email') !~ '^[a-zA-Z0-9.!#$%&''*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+([.][a-zA-Z0-9-]+)+$'
+    ) then
+      raise exception 'Invalid email address' using errcode='22023';
+    end if;
     update public.sales_leads set
+      email=case when p_args ? 'email' then p_args->>'email' else email end,
       status=case when p_args ? 'status' then p_args->>'status' else status end,
       priority=case when p_args ? 'priority' then p_args->>'priority' else priority end,
       next_follow_up_at=case when p_args ? 'next_date' then (p_args->>'next_date')::timestamptz else next_follow_up_at end
@@ -167,14 +185,53 @@ begin
       raise exception 'Contact prohibited for this lead' using errcode='42501';
     end if;
     if length(trim(coalesce(p_args->>'body',''))) = 0 then raise exception 'Body required' using errcode='22023'; end if;
-    insert into claude_private.drafts(lead_id,channel,subject,body,created_by,connection_id)
-      values(lead.id,p_args->>'channel',coalesce(p_args->>'subject',''),p_args->>'body',actor.id,connection.id)
-      returning jsonb_build_object('id',id,'status',status) into result;
+    if p_args ? 'to_email' and (p_args->>'channel' <> 'email' or
+      coalesce(p_args->>'to_email','') !~ '^[a-zA-Z0-9.!#$%&''*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+([.][a-zA-Z0-9-]+)+$'
+      or length(p_args->>'to_email') > 254) then
+      raise exception 'Invalid draft recipient' using errcode='22023';
+    end if;
+    insert into claude_private.drafts(lead_id,channel,subject,body,created_by,connection_id,to_email,mailbox_revision)
+      values(lead.id,p_args->>'channel',coalesce(p_args->>'subject',''),p_args->>'body',actor.id,connection.id,p_args->>'to_email',
+        case when p_args ? 'to_email' then gen_random_uuid() end)
+      returning jsonb_build_object('id',id,'status',status,'mailbox_pending',mailbox_revision is not null) into result;
+  elsif p_tool in ('update_draft','delete_draft') then
+    select l.* into lead from public.sales_leads l join claude_private.drafts d on d.lead_id=l.id
+      where d.id=(p_args->>'draft_id')::uuid and d.connection_id=connection.id
+      and (actor.role='founder_admin' or l.assigned_to=actor.id) for update of l;
+    if lead.id is null then raise exception 'Draft access denied' using errcode='42501'; end if;
+    v_lead_id := lead.id;
+    if p_tool = 'update_draft' then
+      if lead.status in ('Not Interested','Lost') or exists(select 1 from claude_private.lead_notes n
+        where n.lead_id=lead.id and n.do_not_contact) then
+        raise exception 'Contact prohibited for this lead' using errcode='42501';
+      end if;
+      if (p_args ? 'body' and length(trim(coalesce(p_args->>'body',''))) = 0)
+        or (p_args ? 'to_email' and (
+          coalesce(p_args->>'to_email','') !~ '^[a-zA-Z0-9.!#$%&''*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+([.][a-zA-Z0-9-]+)+$'
+          or length(p_args->>'to_email') > 254)) then
+        raise exception 'Invalid draft fields' using errcode='22023';
+      end if;
+      update claude_private.drafts set
+        subject=coalesce(p_args->>'subject',subject),
+        body=coalesce(p_args->>'body',body),
+        to_email=coalesce(p_args->>'to_email',to_email),
+        mailbox_revision=case when to_email is not null or p_args ? 'to_email' then gen_random_uuid() end
+        where id=(p_args->>'draft_id')::uuid and status='draft'
+        and (not p_args ? 'to_email' or channel='email')
+        returning jsonb_build_object('id',id,'status',status,'mailbox_pending',mailbox_revision is not null) into result;
+    else
+      update claude_private.drafts set status='deleted',
+        mailbox_revision=case when status='draft' and mailbox_revision is not null then gen_random_uuid() else mailbox_revision end
+        where id=(p_args->>'draft_id')::uuid and status in ('draft','deleted')
+        returning jsonb_build_object('id',id,'status',status,'mailbox_pending',mailbox_revision is not null) into result;
+    end if;
+    if result is null then raise exception 'Draft cannot be modified' using errcode='22023'; end if;
   elsif p_tool = 'list_drafts' then
     select coalesce(jsonb_agg(to_jsonb(q)),'[]') into result from (
-      select d.id,d.lead_id,d.channel,d.subject,d.body,d.status,d.created_at from claude_private.drafts d
+      select d.id,d.lead_id,d.channel,d.subject,d.body,d.status,d.created_at,d.to_email,d.sent_at from claude_private.drafts d
       join public.sales_leads l on l.id=d.lead_id
       where (actor.role='founder_admin' or l.assigned_to=actor.id) and (v_lead_id is null or d.lead_id=v_lead_id)
+        and d.status <> 'deleted'
       order by d.created_at desc limit least(100,greatest(1,coalesce((p_args->>'limit')::int,25)))
     ) q;
   end if;
@@ -188,4 +245,61 @@ end;
 $$;
 revoke all on function public.claude_sales_call(text,text,jsonb) from public,anon,authenticated;
 grant execute on function public.claude_sales_call(text,text,jsonb) to service_role;
+
+-- Claim one draft at a time. The worker checks Sent even for pending mutation
+-- jobs so a manual send wins over a subsequent edit or delete.
+create or replace function public.claude_mailbox_claim(p_id uuid default null)
+returns jsonb language sql security definer set search_path=pg_catalog,public,claude_private
+as $$
+  with candidate as (
+    select id from claude_private.drafts
+    where mailbox_revision is not null and status <> 'sent'
+      and (status='draft' or mailbox_synced_revision is distinct from mailbox_revision)
+      and (mailbox_lease_until is null or mailbox_lease_until < now())
+      and (p_id is null or id=p_id)
+    order by (mailbox_synced_revision is distinct from mailbox_revision) desc,
+      mailbox_lease_until nulls first, created_at, id
+    limit 1 for update skip locked
+  ), claimed as (
+    update claude_private.drafts d set mailbox_lease_until=now()+interval '2 minutes'
+    from candidate c where d.id=c.id
+    returning d.id,d.to_email,d.subject,d.body,d.status,d.mailbox_revision,d.mailbox_lease_until,
+      d.mailbox_revision is distinct from d.mailbox_synced_revision as pending
+  )
+  select to_jsonb(claimed) from claimed;
+$$;
+
+create or replace function public.claude_mailbox_finish(
+  p_id uuid, p_revision uuid, p_lease timestamptz, p_sent_at timestamptz default null)
+returns boolean language plpgsql security definer set search_path=pg_catalog,public,claude_private
+as $$
+declare
+  d claude_private.drafts;
+  actor public.sales_profiles;
+begin
+  select l.id into d.lead_id from public.sales_leads l join claude_private.drafts x on x.lead_id=l.id
+    where x.id=p_id for update of l;
+  select * into d from claude_private.drafts where id=p_id for update;
+  if not found or d.mailbox_lease_until is distinct from p_lease or p_lease <= now() then return false; end if;
+  if p_sent_at is null then
+    if d.mailbox_revision=p_revision then
+      update claude_private.drafts set mailbox_synced_revision=p_revision where id=p_id;
+      return true;
+    end if;
+    return false;
+  end if;
+  select * into actor from public.sales_profiles where id=d.created_by;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',actor.auth_user_id,'email',actor.email)::text,true);
+  perform set_config('request.jwt.claim.sub',coalesce(actor.auth_user_id::text,''),true);
+  update claude_private.drafts set status='sent',sent_at=p_sent_at where id=p_id;
+  update public.sales_leads set status='Contacted' where id=d.lead_id and status in ('New','Not Contacted');
+  insert into public.sales_activities(lead_id,employee_id,activity_type,outcome,note,created_at)
+    values(d.lead_id,d.created_by,'Email Sent','Other','Manual send confirmed by Hostinger Sent.',p_sent_at);
+  return true;
+end;
+$$;
+revoke all on function public.claude_mailbox_claim(uuid), public.claude_mailbox_finish(uuid,uuid,timestamptz,timestamptz)
+  from public,anon,authenticated;
+grant execute on function public.claude_mailbox_claim(uuid), public.claude_mailbox_finish(uuid,uuid,timestamptz,timestamptz)
+  to service_role;
 commit;
