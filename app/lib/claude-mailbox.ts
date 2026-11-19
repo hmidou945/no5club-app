@@ -18,6 +18,22 @@ const idHeader = "X-N5-Draft-ID";
 const revisionHeader = "X-N5-Draft-Revision";
 const mime = nodemailer.createTransport({ streamTransport: true, buffer: true });
 
+function reference(draft: Draft) {
+  return "[N5 reference " + draft.id + "]";
+}
+
+async function sentMessages(client: ImapFlow, draft: Draft) {
+  const byHeader = await matchingMessages(client, draft);
+  if (byHeader.length) return byHeader;
+  const ids = await client.search({ body: reference(draft) }, { uid: true });
+  if (!ids || !ids.length) return [];
+  const messages = await client.fetchAll(ids, { uid: true, envelope: true, internalDate: true }, { uid: true });
+  return messages.filter(message =>
+    message.envelope?.from?.some(sender => sender.address?.toLowerCase() === address)
+    && message.envelope?.to?.some(recipient => recipient.address?.toLowerCase() === draft.to_email.toLowerCase())
+  );
+}
+
 async function rpc(name: string, args: object) {
   const response = await supabase("/rest/v1/rpc/" + name, {
     method: "POST", body: JSON.stringify(args),
@@ -68,9 +84,9 @@ export async function syncClaudeMailbox(draftId?: string) {
       const draft: Draft | null = await rpc("claude_mailbox_claim", draftId ? { p_id: draftId } : {});
       if (!draft) break;
       await client.mailboxOpen(sent, { readOnly: true });
-      const sentMessages = await matchingMessages(client, draft);
-      const sentAt = sentMessages[0]?.internalDate;
-      if (sentMessages.length && !sentAt)
+      const sentMatches = await sentMessages(client, draft);
+      const sentAt = sentMatches[0]?.internalDate;
+      if (sentMatches.length && !sentAt)
         throw new ApiError(503, "Sent message date unavailable.");
       if (!sentAt && draft.pending) {
         await client.mailboxOpen(drafts);
@@ -84,7 +100,7 @@ export async function syncClaudeMailbox(draftId?: string) {
         if (draft.status === "draft" && !current) {
           const { message } = await mime.sendMail({
             from: { address, name: "" }, to: { address: draft.to_email, name: "" },
-            subject: draft.subject, text: draft.body,
+            subject: draft.subject, text: draft.body + "\n\n" + reference(draft),
             headers: { [idHeader]: draft.id, [revisionHeader]: draft.mailbox_revision },
             disableFileAccess: true, disableUrlAccess: true,
           });

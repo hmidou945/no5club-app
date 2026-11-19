@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       throw new ApiError(503, "Sales connection temporarily unavailable.");
     }
     const data = await response.json();
-    if (["create_draft", "update_draft", "delete_draft"].includes(payload.tool) && data?.mailbox_pending) {
+    if (["create_draft", "update_draft", "delete_draft", "sync_draft"].includes(payload.tool) && data?.mailbox_pending) {
       let mailbox = "pending";
       if (process.env.CLAUDE_MAILBOX_ENABLED === "true") {
         try {
@@ -59,6 +59,16 @@ export async function POST(request: Request) {
         } catch {
           // The CRM operation is already committed. Keep the revision queued.
         }
+      }
+      if (payload.tool === "sync_draft" && mailbox === "checked") {
+        const refreshed = await supabase("/rest/v1/rpc/claude_sales_call", {
+          method: "POST",
+          body: JSON.stringify({
+            p_token_hash: createHash("sha256").update(token).digest("hex"),
+            p_tool: payload.tool, p_args: payload.arguments,
+          }),
+        }, undefined, true);
+        if (refreshed.ok) return json({ data: { ...await refreshed.json(), mailbox } });
       }
       return json({ data: { ...data, mailbox } });
     }

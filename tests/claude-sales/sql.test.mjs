@@ -57,6 +57,8 @@ try {
     lead_id:leadA,channel:'email',body:'Fixture email',to_email:'clinic@example.test'
   });
   assert.equal(emailDraft.mailbox_pending,true);
+  assert.equal((await call(hashes.alice,'sync_draft',{draft_id:emailDraft.id})).status,'draft');
+  await assert.rejects(call(hashes.bob,'sync_draft',{draft_id:emailDraft.id}),/Draft access denied/);
   await assert.rejects(call(hashes.bob,'delete_draft',{draft_id:emailDraft.id}),/Draft access denied/);
   const claim = async id => (await pg.query('select public.claude_mailbox_claim($1) as job',[id])).rows[0].job;
   const finish = async (job,sentAt=null) => (await pg.query(
@@ -75,6 +77,7 @@ try {
   assert.equal(await claim(emailDraft.id),null);
   const afterSend = await call(hashes.alice,'get_lead',{lead_id:leadA});
   assert.equal(afterSend.drafts.find(item=>item.id===emailDraft.id).status,'sent');
+  assert.equal((await call(hashes.alice,'sync_draft',{draft_id:emailDraft.id})).status,'sent');
   assert.equal(afterSend.activities.filter(item=>item.activity_type==='Email Sent').length,1);
   await assert.rejects(call(hashes.alice,'delete_draft',{draft_id:emailDraft.id}),/Draft cannot be modified/);
   await call(hashes.alice,'delete_draft',{draft_id:draft.id});

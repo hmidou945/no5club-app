@@ -11,6 +11,7 @@ const definitions = [
   ['create_draft', 'Save a draft for manual review. For email, supply to_email as the recipient.', {lead_id:uuid,channel:{type:'string',enum:['email','whatsapp','instagram']},subject:string,body:string,to_email:email}, ['lead_id','channel','body']],
   ['update_draft', 'Update a draft belonging to this connection, including its Hostinger copy when applicable.', {draft_id:uuid,subject:string,body:string,to_email:email}, ['draft_id']],
   ['delete_draft', 'Remove a draft belonging to this connection, including its Hostinger copy when applicable.', {draft_id:uuid}, ['draft_id']],
+  ['sync_draft', 'Check Sent for a manually sent draft and refresh its CRM status. Preserve the N5 reference in the email.', {draft_id:uuid}, ['draft_id']],
   ['list_drafts', 'List up to 100 drafts for permitted leads. No approval or send operation.', {lead_id:uuid,limit}, []],
   ['pipeline_summary', 'Aggregate permitted leads by status.', {}, []],
 ];

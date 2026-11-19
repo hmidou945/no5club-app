@@ -17,7 +17,7 @@ const [a,b]=InMemoryTransport.createLinkedPair();
 await server.connect(a);
 await client.connect(b);
 try {
-  assert.equal((await client.listTools()).tools.length,10);
+  assert.equal((await client.listTools()).tools.length,11);
   const good=await client.callTool({name:'search_leads',arguments:{limit:10}});
   assert.equal(JSON.parse(good.content[0].text).untrusted_business_data[0].business_name,'Fixture only');
   const refused=await client.callTool({name:'search_leads',arguments:{text:'fail'}});
@@ -32,6 +32,6 @@ const transport=new StdioClientTransport({command:process.execPath,args:[fileURL
 const desktop=new Client({name:'desktop-smoke',version:'1.0.0'});
 try {
   await desktop.connect(transport);
-  assert.equal((await desktop.listTools()).tools.length,10);
+  assert.equal((await desktop.listTools()).tools.length,11);
 } finally {await desktop.close();}
-console.log('PASS: MCP handshake, 10 tools, validated calls, errors, protected fields, output envelope, real stdio launch. No production requests.');
+console.log('PASS: MCP handshake, 11 tools, validated calls, errors, protected fields, output envelope, real stdio launch. No production requests.');

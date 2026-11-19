@@ -155,7 +155,10 @@ jeton Bearer. Le traitement examine jusqu'a 25 brouillons par appel.
 Configurer une cadence selon le nombre de brouillons actifs. Pour la
 recette, faire un brouillon interne, le retrouver dans Drafts, tester la
 modification et la suppression, puis envoyer manuellement un autre
-brouillon interne et relancer la synchronisation. Verifier que Hostinger
-conserve `X-N5-Draft-ID` dans Sent, y compris si l'objet a ete retouche.
+brouillon interne et relancer la synchronisation. Hostinger reconstruit
+le message et supprime les entetes personnalises. Les nouveaux brouillons
+portent donc une reference N5 dans leur corps. La conserver lors des retouches.
+Le serveur verifie aussi expediteur et destinataire pour le rapprochement.
+Claude peut utiliser `sync_draft` pour verifier un envoi manuel.
 Le suivi passe un prospect New ou Not Contacted a Contacted et date
 l'activite Email Sent, en preservant les etapes CRM deja avancees.

@@ -76,6 +76,7 @@ begin
     when 'create_draft' then array['lead_id','channel','subject','body','to_email']
     when 'update_draft' then array['draft_id','subject','body','to_email']
     when 'delete_draft' then array['draft_id']
+    when 'sync_draft' then array['draft_id']
     when 'list_drafts' then array['lead_id','limit']
     when 'pipeline_summary' then array[]::text[]
     else null end;
@@ -194,13 +195,17 @@ begin
       values(lead.id,p_args->>'channel',coalesce(p_args->>'subject',''),p_args->>'body',actor.id,connection.id,p_args->>'to_email',
         case when p_args ? 'to_email' then gen_random_uuid() end)
       returning jsonb_build_object('id',id,'status',status,'mailbox_pending',mailbox_revision is not null) into result;
-  elsif p_tool in ('update_draft','delete_draft') then
+  elsif p_tool in ('update_draft','delete_draft','sync_draft') then
     select l.* into lead from public.sales_leads l join claude_private.drafts d on d.lead_id=l.id
       where d.id=(p_args->>'draft_id')::uuid and d.connection_id=connection.id
       and (actor.role='founder_admin' or l.assigned_to=actor.id) for update of l;
     if lead.id is null then raise exception 'Draft access denied' using errcode='42501'; end if;
     v_lead_id := lead.id;
-    if p_tool = 'update_draft' then
+    if p_tool = 'sync_draft' then
+      select jsonb_build_object('id',id,'status',status,'sent_at',sent_at,
+        'mailbox_pending',mailbox_revision is not null and status <> 'sent')
+        into result from claude_private.drafts where id=(p_args->>'draft_id')::uuid;
+    elsif p_tool = 'update_draft' then
       if lead.status in ('Not Interested','Lost') or exists(select 1 from claude_private.lead_notes n
         where n.lead_id=lead.id and n.do_not_contact) then
         raise exception 'Contact prohibited for this lead' using errcode='42501';
