@@ -90,3 +90,17 @@
   .leads-filter-toggle { grid-area: 1 / 3; }
   .leads-shell > section { padding-inline: 16px; }
 }
+.leads-account small { display: block; font-size: 11px; color: #70665d; }
+.sales-section-heading { padding-bottom: 18px; border-bottom: 1px solid var(--leads-line); }
+.leads-shell .sales-stat, .leads-shell .sales-panel-card {
+  min-width: 0;
+  background: #fffcf9;
+  border-color: var(--leads-line);
+  border-radius: 10px;
+}
+.leads-shell .sales-stat p:first-child { color: #736458; letter-spacing: .07em; }
+.leads-shell .sales-stat p + p { font-family: Georgia, serif; font-weight: 500; }
+.leads-shell .sales-panel-card > h2 { font-family: Georgia, serif; font-size: 21px; }
+.leads-shell .sales-empty { border: 0; border-radius: 6px; background: #f5f1ec; padding: 14px; }
+.leads-shell .sales-panel-card :is(form, article, button.border, div.border) { border-radius: 6px; }
+.leads-shell .sales-panel-card .field-control { min-width: 0; border-radius: 6px; }

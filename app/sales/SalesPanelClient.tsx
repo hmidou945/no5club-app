@@ -109,6 +109,9 @@ type SalesData = {
 };
 
 type ActiveSection = "dashboard" | "leads" | "activities" | "admin";
+const sectionTitles: Record<ActiveSection, string> = {
+  dashboard: "Dashboard", leads: "Leads", activities: "Activities", admin: "Sales admin",
+};
 
 const leadCategories = [
   "Clinics & Aesthetics",
@@ -707,24 +710,25 @@ export function SalesPanelClient() {
   };
 
   return (
-    <main className={desktopLeads ? "leads-shell" : "min-h-screen bg-[#f7f5f0] text-[#121212]"}>
-      {desktopLeads && <aside className="leads-rail">
+    <main className={desktop ? "leads-shell" : "min-h-screen bg-[#f7f5f0] text-[#121212]"} data-sales-section={activeSection}>
+      {desktop && <aside className="leads-rail">
         <div className="leads-brand"><img alt="Nº5 CLUB" src="/n5club-wordmark.png" /><span>Sales Panel</span></div>
         <nav aria-label="Sales sections">
           {(["dashboard", "leads", "activities", "admin"] as const).map((id, index) =>
-            <button key={id} type="button" aria-current={id === "leads" ? "page" : undefined} onClick={() => setActiveSection(id)}>
-              <LeadIcon name={["dashboard", "people", "calendar", "settings"][index]} />{["Dashboard", "Leads", "Activities", "Sales admin"][index]}
+            <button key={id} type="button" aria-current={id === activeSection ? "page" : undefined} onClick={() => setActiveSection(id)}>
+              <LeadIcon name={["dashboard", "people", "calendar", "settings"][index]} />{sectionTitles[id]}
             </button>)}
         </nav>
         <div className="leads-rail-foot">
           <a href="/admin">Forms admin</a>
           <button type="button" onClick={refresh} disabled={saving === "refresh"}>Refresh</button>
-          <div className="leads-account"><span>{profile.initials || makeInitials(profile.full_name)}</span><strong>{profile.full_name}</strong></div>
+          <div className="leads-account"><span>{profile.initials || makeInitials(profile.full_name)}</span><div><strong>{profile.full_name}</strong><small>{roleLabels[profile.role]}</small></div></div>
           <button type="button" onClick={() => { setSession(null); setProfile(null); setData(emptyData); }}>Sign out</button>
         </div>
       </aside>}
       <section className="mx-auto w-full max-w-[1580px] px-8 py-8 max-[760px]:px-4">
-        {!desktopLeads && <><header className="flex items-start justify-between gap-6 border-b border-[#e8e3da] pb-7 max-[800px]:block">
+        {desktop && !desktopLeads && <header className="leads-heading sales-section-heading"><h1>{sectionTitles[activeSection]}</h1></header>}
+        {!desktop && <><header className="flex items-start justify-between gap-6 border-b border-[#e8e3da] pb-7 max-[800px]:block">
           <div>
             <img alt="Nº5 CLUB" className="h-auto w-[178px]" src="/n5club-wordmark.png" />
             <p className="mt-7 text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
@@ -1995,7 +1999,7 @@ function ReportBlock({ empty, rows, title }: { empty?: string; rows: [string, nu
 
 function StatCard({ label, tone = "default", value }: { label: string; tone?: "default" | "red"; value: number | string }) {
   return (
-    <div className="border border-[#e8e3da] bg-white p-5">
+    <div className="sales-stat border border-[#e8e3da] bg-white p-5">
       <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">{label}</p>
       <p className={`mt-3 text-4xl font-semibold tracking-[-0.04em] ${tone === "red" ? "text-[#9b372b]" : ""}`}>
         {value}
@@ -2006,7 +2010,7 @@ function StatCard({ label, tone = "default", value }: { label: string; tone?: "d
 
 function Panel({ children, title }: { children: ReactNode; title: string }) {
   return (
-    <section className="border border-[#e8e3da] bg-[#fbfaf7] p-5">
+    <section className="sales-panel-card border border-[#e8e3da] bg-[#fbfaf7] p-5">
       <h2 className="mb-4 text-xl font-semibold tracking-[-0.03em]">{title}</h2>
       {children}
     </section>
@@ -2015,7 +2019,7 @@ function Panel({ children, title }: { children: ReactNode; title: string }) {
 
 function EmptyState({ text }: { text: string }) {
   return (
-    <div className="border border-dashed border-[#d8d2c7] bg-white p-5 text-sm text-[#6f6f6f]">
+    <div className="sales-empty border border-dashed border-[#d8d2c7] bg-white p-5 text-sm text-[#6f6f6f]">
       {text}
     </div>
   );
