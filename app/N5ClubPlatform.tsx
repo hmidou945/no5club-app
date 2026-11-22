@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ConsentBlock } from "./components/ConsentBlock";
 import { FOLLOWER_RANGES } from "./lib/follower-ranges";
 import { emptyConsent, isAdultDate, PRIVACY_POLICY_VERSION, PURPOSE_NOTE, type ConsentChoices } from "./lib/privacy";
@@ -405,6 +405,27 @@ export function N5ClubPlatform() {
   const currentStep = creatorSteps[creatorStep];
   const currentBusinessStep = businessSteps[businessStep];
   const isCreator = path === "creator";
+
+  useLayoutEffect(() => {
+    function scrollToHeader() {
+      if (window.matchMedia(desktopQuery).matches) {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    }
+
+    scrollToHeader();
+    // History traversal can restore the old offset after the screen changes.
+    let frame = window.requestAnimationFrame(scrollToHeader);
+    function onPageShow() {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(scrollToHeader);
+    }
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [path, creatorStep, businessStep]);
 
   function showFormStep(flow: SubmissionType, step: number) {
     setStepError("");
