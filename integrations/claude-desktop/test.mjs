@@ -35,3 +35,12 @@ try {
   assert.equal((await desktop.listTools()).tools.length,11);
 } finally {await desktop.close();}
 console.log('PASS: MCP handshake, 11 tools, validated calls, errors, protected fields, output envelope, real stdio launch. No production requests.');
+const founder=new Client({name:'founder-smoke',version:'1'});
+const founderTransport=new StdioClientTransport({command:process.execPath,args:[fileURLToPath(new URL('./server.mjs',import.meta.url))],env:{N5_CLAUDE_TOKEN:process.env.N5_CLAUDE_TOKEN,N5_CREATOR_TOKEN:'n5creator_'+'b'.repeat(43)}});
+try {
+  await founder.connect(founderTransport);
+  const listed=(await founder.listTools()).tools;
+  assert.equal(listed.length,13);
+  for(const name of ['search_creators','get_creator'])assert.equal(listed.find(t=>t.name===name)?.annotations.readOnlyHint,true);
+} finally {await founder.close();}
+console.log('PASS: founder installation offers both read-only Creator tools.');

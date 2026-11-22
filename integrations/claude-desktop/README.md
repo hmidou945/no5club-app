@@ -1,5 +1,12 @@
 # N5 CLUB — connexion Claude Desktop (Windows et macOS)
 
+La recherche Creator reservee aux fondateurs est decrite dans
+`CREATOR-UPDATE.txt`. Le connecteur Sales standard conserve onze outils.
+Une installation fondateur avec sa cle Creator dediee en propose treize.
+La projection SQL exige un consentement a la revision de politique couvrant
+les collaborations et les outils IA, et une inscription terminee. Les
+recherches autorisees sont journalisees dans claude_private.creator_search_log.
+
 Version preparee : 29 octobre 2026. Connecteur local MCP, API HTTPS limitee du
 site, base CRM existante. Ce paquet ne connecte pas Claude a PostgreSQL et ne lui
 donne ni mot de passe Sales, ni cle Supabase. Aucun abonnement supplementaire de

@@ -1,0 +1,37 @@
+N5 CLUB — Founder Creator search
+
+On the founder's Mac or PC, quit Claude Desktop. In the existing N5
+connection folder (the one containing server.mjs and private-access),
+copy server.mjs, tools.mjs, creator-tools.mjs and prepare-creator-access.mjs
+from this update. Keep the existing private-access directory.
+
+Open a terminal in that folder and run:
+
+    node prepare-creator-access.mjs
+
+Send only private-access/activate-creator.sql to the N5 administrator.
+The connection.env file contains your private credentials. Keep it on this
+computer. There is no separate agent or MCP server to install.
+
+Administrator: apply supabase-claude-creator-search.sql to the Sales database.
+Run the founder's hash-only activation file privately and verify it returns
+one connection ID. A zero-row result means the account, binding or role did
+not match; check the existing identity. Do not change the person's role to
+make the installation succeed. Enable CLAUDE_CREATOR_SEARCH_ENABLED=true on
+Hostinger after the API update. Both the existing CRM account and the active
+member administrator must have the founder_admin role on every request.
+
+Restart Claude. Start a new chat and check that search_creators and
+get_creator are present. Try a single beauty creator open to gifting.
+Operations and standard Sales installations retain their previous tools.
+To revoke Creator access, remove just that connection's creator_access row.
+The existing Sales connection can continue separately.
+
+Search notes: country, niche, declared languages and coarse location come
+from registration. A blank or unavailable area does not imply a district.
+Nationality is a country, not cultural background. A follower bracket fits
+a requested numeric range only when the whole reported bracket fits.
+Average views refer to reels. Insights date is the registration timestamp.
+Permit validity means a recorded number with an unexpired declared date,
+not official verification. Collaboration history, no-shows and late
+cancellations return null until a reliable collaboration register exists.

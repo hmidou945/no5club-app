@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { runInThisContext } from 'node:vm';
 import ts from 'typescript';
 import { createHash } from 'node:crypto';
+import {validateCreator} from '../../integrations/claude-desktop/creator-tools.mjs';
 const require=createRequire(import.meta.url);
 const originalFetch=globalThis.fetch;
 const env={...process.env};
@@ -11,7 +12,12 @@ let received;
 let status=200;
 let upstreamBody={ok:true};
 globalThis.fetch=async(url,init)=>{
-  assert.equal(url,'https://fixture.example.test/rest/v1/rpc/claude_sales_call');
+  if(url.includes('/storage/v1/object/sign/')) {
+    assert.equal(new URL(url).pathname,'/storage/v1/object/sign/creator-uploads/profile-photos/fixture/photo.png');
+    assert.equal(JSON.parse(init.body).expiresIn,300);
+    return Response.json({signedURL:'/object/sign/creator-uploads/profile-photos/fixture/photo.png?token=fixture'});
+  }
+  assert(['https://fixture.example.test/rest/v1/rpc/claude_sales_call','https://fixture.example.test/rest/v1/rpc/claude_creator_read'].includes(url));
   received=JSON.parse(init.body);
   assert.equal(init.headers.get('apikey'),'synthetic-server-key');
   return new Response(JSON.stringify(upstreamBody),{status});
@@ -28,6 +34,8 @@ try {
   const helpers=load('app/lib/supabase-server.ts',{'server-only':{},'next/server':{NextResponse:{json:(data,init)=>new Response(JSON.stringify(data),init)}}});
   const {POST}=load('app/api/claude-sales/route.ts',{
     '../../lib/supabase-server':helpers,
+    '../../lib/member-admin-server':load('app/lib/member-admin-server.ts',{'server-only':{},'./supabase-server':helpers}),
+    '../../../integrations/claude-desktop/creator-tools.mjs':{validateCreator},
     '../../lib/claude-mailbox':{syncClaudeMailbox:async()=>({processed:1})},
   });
   const token='n5claude_'+'a'.repeat(43);
@@ -53,9 +61,25 @@ try {
     assert.equal((await result.text()).includes(upstreamBody.message),false);
   }
   console.log('PASS: API disabled gate, authentication, JSON/size limits, hash-only forwarding, server key isolation, sanitised errors. No network requests.');
+  const key='n5creator_'+'b'.repeat(43);
+  const creatorRequest=(args={},tool='search_creators')=>{
+    const request=make({tool,arguments:args});request.headers.set('X-N5-Creator-Key',key);return request;
+  };
+  process.env.CLAUDE_CREATOR_SEARCH_ENABLED='false';
+  assert.equal((await POST(creatorRequest())).status,403);
+  process.env.CLAUDE_CREATOR_SEARCH_ENABLED='true';
+  assert.equal((await POST(make({tool:'search_creators',arguments:{}}))).status,403);
+  assert.equal((await POST(creatorRequest({limit:26}))).status,400);
+  status=200;upstreamBody=[{first_name:'Fixture',photo_path:'profile-photos/fixture/photo.png'}];
+  const result=await (await POST(creatorRequest())).json();
+  assert.deepEqual(result.data,[{first_name:'Fixture',photo_url:'https://fixture.example.test/storage/v1/object/sign/creator-uploads/profile-photos/fixture/photo.png?token=fixture'}]);
+  assert.equal(received.p_creator_hash,createHash('sha256').update(key).digest('hex'));
+  upstreamBody=[];
+  assert.equal((await (await POST(creatorRequest({creator_id:'20000000-0000-4000-8000-000000000001'},'get_creator'))).json()).data,null);
+  console.log('PASS: founder key gate, Creator validation, five-minute Storage signing and missing detail.');
 } finally {
   globalThis.fetch=originalFetch;
-  for(const key of ['SUPABASE_URL','SUPABASE_SECRET_KEY','CLAUDE_SALES_ENABLED']) {
+  for(const key of ['SUPABASE_URL','SUPABASE_SECRET_KEY','CLAUDE_SALES_ENABLED','CLAUDE_CREATOR_SEARCH_ENABLED']) {
     if(env[key]===undefined)delete process.env[key];else process.env[key]=env[key];
   }
 }
