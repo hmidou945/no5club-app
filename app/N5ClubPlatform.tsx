@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { ConsentBlock } from "./components/ConsentBlock";
 import { FOLLOWER_RANGES } from "./lib/follower-ranges";
 import { emptyConsent, isAdultDate, PRIVACY_POLICY_VERSION, PURPOSE_NOTE, type ConsentChoices } from "./lib/privacy";
@@ -8,6 +8,8 @@ import { emptyConsent, isAdultDate, PRIVACY_POLICY_VERSION, PURPOSE_NOTE, type C
 type Path = "entry" | "creator" | "business" | "done";
 type SubmitState = "idle" | "submitting" | "error";
 type SubmissionType = "creator" | "business";
+type FormHistoryEntry = { session: string; flow: SubmissionType; step: number };
+const desktopQuery = "(min-width: 961px)";
 type RateCardExtractionState = "idle" | "extracting" | "extracted" | "manual" | "error";
 
 type AudienceGender = {
@@ -397,10 +399,76 @@ export function N5ClubPlatform() {
   const [businessConsent, setBusinessConsent] = useState<ConsentChoices>(emptyConsent);
   const creatorSubmissionId = useRef("");
   const businessSubmissionId = useRef("");
+  const historySession = useRef("");
+  const pendingConfirmation = useRef<SubmissionType | null>(null);
 
   const currentStep = creatorSteps[creatorStep];
   const currentBusinessStep = businessSteps[businessStep];
   const isCreator = path === "creator";
+
+  function showFormStep(flow: SubmissionType, step: number) {
+    setStepError("");
+    setSubmitState("idle");
+    if (flow === "creator") setCreatorStep(step);
+    else setBusinessStep(step);
+    setPath(flow);
+  }
+
+  function openForm(flow: SubmissionType) {
+    historySession.current = window.matchMedia(desktopQuery).matches ? crypto.randomUUID() : "";
+    visitStep(flow, 0);
+  }
+
+  function visitStep(flow: SubmissionType, step: number) {
+    if (historySession.current) {
+      const entry: FormHistoryEntry = { session: historySession.current, flow, step };
+      window.history.pushState({ n5Form: entry }, "");
+    }
+    showFormStep(flow, step);
+  }
+
+  const restoreStep = useEffectEvent((event: PopStateEvent) => {
+    if (!historySession.current) return;
+    const entry: FormHistoryEntry | undefined = event.state?.n5Form;
+    const target = entry?.session === historySession.current ? entry : undefined;
+    if (pendingConfirmation.current) {
+      // Replace the completed flow with a single confirmation after its landing entry.
+      const flow = pendingConfirmation.current;
+      pendingConfirmation.current = null;
+      window.history.pushState({ n5Confirmation: historySession.current }, "");
+      resetCreatorFlow();
+      resetBusinessFlow();
+      setLastSubmissionType(flow);
+      setPath("done");
+    } else if (submitState === "submitting") {
+      const current = path === "creator" ? creatorStep : businessStep;
+      const distance = current - (target?.step ?? -1);
+      if (distance) window.history.go(distance);
+      return;
+    } else if (event.state?.n5Confirmation === historySession.current) {
+      setPath("done");
+    } else if (target) {
+      // Forward traversal must respect answers edited since the last visit.
+      for (let i = 0; i < target.step; i++) {
+        const error = target.flow === "creator" ? getCreatorStepError(i) : getBusinessStepError(i);
+        if (error) {
+          window.history.go(i - target.step);
+          return;
+        }
+      }
+      showFormStep(target.flow, target.step);
+    } else {
+      setPath("entry");
+    }
+    setStepError("");
+    setSubmitState("idle");
+  });
+
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => restoreStep(event);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => {
     if (!profilePhotoFile) {
@@ -433,10 +501,14 @@ export function N5ClubPlatform() {
       await submitCreatorApplication();
       return;
     }
-    setCreatorStep((step) => step + 1);
+    visitStep("creator", creatorStep + 1);
   }
 
   function goBack() {
+    if (historySession.current && path !== "entry") {
+      if (submitState !== "submitting") window.history.back();
+      return;
+    }
     if (path === "creator" && creatorStep > 0) {
       setCreatorStep((step) => step - 1);
       return;
@@ -487,7 +559,7 @@ export function N5ClubPlatform() {
       await submitBusinessRequest();
       return;
     }
-    setBusinessStep((step) => step + 1);
+    visitStep("business", businessStep + 1);
   }
 
   function resetCreatorFlow() {
@@ -513,12 +585,26 @@ export function N5ClubPlatform() {
   }
 
   function resetToEntry() {
+    if (historySession.current && path === "done") window.history.back();
+    historySession.current = "";
     setPath("entry");
     setStepError("");
     setSubmitState("idle");
     setLastSubmissionType("creator");
     resetCreatorFlow();
     resetBusinessFlow();
+  }
+
+  function finishSubmission(flow: SubmissionType) {
+    if (historySession.current) {
+      pendingConfirmation.current = flow;
+      const step = flow === "creator" ? creatorStep : businessStep;
+      window.history.go(-(step + 1));
+      return;
+    }
+    setSubmitState("idle");
+    setLastSubmissionType(flow);
+    setPath("done");
   }
 
   async function submitCreatorApplication() {
@@ -557,18 +643,16 @@ export function N5ClubPlatform() {
       await submitRegistration("creator", payload, creatorConsent, creatorSubmissionId.current, {
         profilePhoto: profilePhotoFile, insightFiles, rateCard: rateCardFile,
       });
-      setSubmitState("idle");
-      setLastSubmissionType("creator");
-      setPath("done");
+      finishSubmission("creator");
     } catch (error) {
       setStepError(error instanceof Error ? error.message : "Submission failed. Please try again.");
       setSubmitState("error");
     }
   }
 
-  function getCreatorStepError() {
-    const selected = creatorSelections[creatorStep] ?? [];
-    const step = creatorSteps[creatorStep];
+  function getCreatorStepError(index = creatorStep) {
+    const selected = creatorSelections[index] ?? [];
+    const step = creatorSteps[index];
 
     if (step.kind === "chips" && selected.length === 0) {
       return "Please select at least one option.";
@@ -645,17 +729,15 @@ export function N5ClubPlatform() {
         budget: businessForm.budget,
         notes: structuredNotes,
       }, businessConsent, businessSubmissionId.current);
-      setSubmitState("idle");
-      setLastSubmissionType("business");
-      setPath("done");
+      finishSubmission("business");
     } catch (error) {
       setStepError(error instanceof Error ? error.message : "Submission failed. Please try again.");
       setSubmitState("error");
     }
   }
 
-  function getBusinessStepError() {
-    const step = businessSteps[businessStep];
+  function getBusinessStepError(index = businessStep) {
+    const step = businessSteps[index];
 
     if (step.kind === "category" && businessCategoriesSelected.length === 0) {
       return "Please select at least one business category.";
@@ -709,15 +791,21 @@ export function N5ClubPlatform() {
               </button>
               {path === "entry" ? <ContactMenu /> : <span className="screen-state">{headerLabel}</span>}
             </header>
+            {(path === "creator" || path === "business") && (
+              <ol className="form-progress" aria-label="Application steps">
+                {flowLabels[path].map((label, index) => (
+                  <li key={label} aria-current={index === (isCreator ? creatorStep : businessStep) ? "step" : undefined}>
+                    {label}
+                  </li>
+                ))}
+              </ol>
+            )}
 
             <div className="screen-content">
               {path === "entry" && (
                 <EntryScreen
-                  onBusiness={() => setPath("business")}
-                  onCreator={() => {
-                    setCreatorStep(0);
-                    setPath("creator");
-                  }}
+                  onBusiness={() => openForm("business")}
+                  onCreator={() => openForm("creator")}
                 />
               )}
 
@@ -826,10 +914,13 @@ function DesktopHomePanel() {
   );
 }
 
+const flowLabels = {
+  business: ["Category", "Talent", "Company", "Location", "Budget", "Contact", "Submit"],
+  creator: ["Type", "Interests", "Location", "Socials", "Profile", "Insights", "Rate Card", "Submit"],
+};
+
 function DesktopFlowPanel({ path }: { path: Path }) {
-  const items = path === "business"
-    ? ["Category", "Talent", "Company", "Location", "Budget", "Contact", "Submit"]
-    : ["Type", "Interests", "Location", "Socials", "Profile", "Insights", "Rate Card", "Submit"];
+  const items = path === "business" ? flowLabels.business : flowLabels.creator;
 
   return (
     <>

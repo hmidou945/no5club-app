@@ -1626,6 +1626,144 @@ a:focus-visible {
   color: var(--ink);
 }
 
+.form-progress {
+  display: none;
+}
+
+@media (min-width: 961px) {
+  .desktop-platform-layout {
+    display: block;
+    max-width: 920px;
+    padding: 28px 40px 56px;
+  }
+
+  .desktop-brand-panel,
+  .entry-logo-large,
+  .confirmation-logo {
+    display: none;
+  }
+
+  .phone-stage {
+    display: block;
+  }
+
+  .phone-frame {
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    padding: 0;
+  }
+
+  .platform-header {
+    padding-bottom: 16px;
+  }
+
+  .platform-header .n5-logo-image {
+    width: 138px;
+  }
+
+  .screen-content,
+  .entry-screen,
+  .flow-screen,
+  .confirmation-screen {
+    min-height: 0;
+  }
+
+  .entry-screen {
+    align-items: center;
+    gap: 24px;
+    padding-top: 30px;
+  }
+
+  .entry-brand-visual {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: min(100%, 660px);
+    aspect-ratio: 2.85;
+    margin: 0;
+    background: transparent;
+  }
+
+  .entry-brand-visual img {
+    display: block;
+    min-height: 0;
+  }
+
+  .entry-logo-block {
+    display: block;
+    max-width: 560px;
+    text-align: center;
+  }
+
+  .entry-screen h1 {
+    font-size: clamp(28px, 2.5vw, 36px);
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .entry-screen .subtitle,
+  .flow-copy p {
+    margin-top: 10px;
+    font-size: 16px;
+    text-wrap: balance;
+  }
+
+  .entry-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: 740px;
+    margin: 0;
+  }
+
+  .choice-card {
+    align-content: center;
+    padding: 16px 26px;
+    text-align: center;
+  }
+
+  .form-progress {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .form-progress li {
+    padding-bottom: 6px;
+    border-bottom: 2px solid transparent;
+  }
+
+  .form-progress [aria-current="step"] {
+    border-color: var(--gold);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .flow-screen,
+  .confirmation-screen {
+    width: min(100%, 620px);
+    margin: 0 auto;
+  }
+
+  .flow-copy {
+    text-align: center;
+  }
+
+  .flow-copy h1 {
+    font-size: 32px;
+    text-wrap: balance;
+  }
+
+  .flow-screen > .chip-group {
+    justify-content: center;
+  }
+}
+
 @media (max-width: 960px) {
   .desktop-platform-layout {
     grid-template-columns: 1fr;
