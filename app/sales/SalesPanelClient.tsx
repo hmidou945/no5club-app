@@ -3,6 +3,8 @@
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { MfaPanel, type PortalSession } from "../components/MfaPanel";
+import { useDesktopViewport } from "../components/useDesktopViewport";
+import "./leads.css";
 
 const SUPABASE_URL = "/api/supabase";
 
@@ -250,6 +252,10 @@ export function SalesPanelClient() {
   const [data, setData] = useState<SalesData>(emptyData);
   const [activeSection, setActiveSection] = useState<ActiveSection>("dashboard");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const desktop = useDesktopViewport();
+  const desktopLeads = desktop && activeSection === "leads";
+  const [creatingLead, setCreatingLead] = useState(false);
+  const [leadGroup, setLeadGroup] = useState("All Leads");
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -302,6 +308,21 @@ export function SalesPanelClient() {
     () => buildDashboard(data, profile, canSeeTeam),
     [canSeeTeam, data, profile],
   );
+
+  function openLead(id: string) {
+    if (desktop) {
+      setLeadGroup("All Leads");
+      setCategoryFilter("all");
+      setStatusFilter("all");
+      setOwnerFilter("all");
+      setPriorityFilter("all");
+      setFollowUpFilter("all");
+      setLocationFilter("");
+      setQuery("");
+    }
+    setSelectedLeadId(id);
+    setActiveSection("leads");
+  }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -383,8 +404,9 @@ export function SalesPanelClient() {
         assigned_to: null,
       });
       setLeadDraft(initialLeadDraft);
+      setCreatingLead(false);
       await refresh();
-      setSelectedLeadId(created?.id ?? null);
+      if (created) openLead(created.id);
       setNotice("Lead created.");
     } catch (createError) {
       console.error(createError);
@@ -671,10 +693,38 @@ export function SalesPanelClient() {
     );
   }
 
+  const matchingLeads = filteredLeads.filter(lead => matchesLeadGroup(lead, leadGroup));
+  const displayedLead = desktopLeads
+    ? selectedLeadId && (matchingLeads.find(lead => lead.id === selectedLeadId) ?? matchingLeads[0])
+    : selectedLead;
+  const detailLead = displayedLead || null;
+  const detailProps = {
+    activities: data.activities.filter(activity => activity.lead_id === detailLead?.id),
+    assignmentHistory: data.assignmentHistory.filter(entry => entry.lead_id === detailLead?.id),
+    reminders: data.reminders.filter(reminder => reminder.lead_id === detailLead?.id),
+    canReassign, lead: detailLead, onClaim: claimLead, onLogActivity: logActivity,
+    onReassign: reassignLead, onUpdateLead: updateLead, profile, profiles: data.profiles, saving,
+  };
+
   return (
-    <main className="min-h-screen bg-[#f7f5f0] text-[#121212]">
+    <main className={desktopLeads ? "leads-shell" : "min-h-screen bg-[#f7f5f0] text-[#121212]"}>
+      {desktopLeads && <aside className="leads-rail">
+        <div className="leads-brand"><img alt="Nº5 CLUB" src="/n5club-wordmark.png" /><span>Sales Panel</span></div>
+        <nav aria-label="Sales sections">
+          {(["dashboard", "leads", "activities", "admin"] as const).map((id, index) =>
+            <button key={id} type="button" aria-current={id === "leads" ? "page" : undefined} onClick={() => setActiveSection(id)}>
+              <LeadIcon name={["dashboard", "people", "calendar", "settings"][index]} />{["Dashboard", "Leads", "Activities", "Sales admin"][index]}
+            </button>)}
+        </nav>
+        <div className="leads-rail-foot">
+          <a href="/admin">Forms admin</a>
+          <button type="button" onClick={refresh} disabled={saving === "refresh"}>Refresh</button>
+          <div className="leads-account"><span>{profile.initials || makeInitials(profile.full_name)}</span><strong>{profile.full_name}</strong></div>
+          <button type="button" onClick={() => { setSession(null); setProfile(null); setData(emptyData); }}>Sign out</button>
+        </div>
+      </aside>}
       <section className="mx-auto w-full max-w-[1580px] px-8 py-8 max-[760px]:px-4">
-        <header className="flex items-start justify-between gap-6 border-b border-[#e8e3da] pb-7 max-[800px]:block">
+        {!desktopLeads && <><header className="flex items-start justify-between gap-6 border-b border-[#e8e3da] pb-7 max-[800px]:block">
           <div>
             <img alt="Nº5 CLUB" className="h-auto w-[178px]" src="/n5club-wordmark.png" />
             <p className="mt-7 text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
@@ -732,7 +782,7 @@ export function SalesPanelClient() {
               {label}
             </button>
           ))}
-        </nav>
+        </nav></>}
 
         {notice && <p className="mt-5 text-sm font-semibold text-[#3f7a4e]">{notice}</p>}
         {error && <p className="mt-5 text-sm font-semibold text-[#9b372b]">{error}</p>}
@@ -742,18 +792,25 @@ export function SalesPanelClient() {
             canSeeTeam={canSeeTeam}
             data={data}
             dashboard={dashboard}
-            onSelectLead={(id) => {
-              setSelectedLeadId(id);
-              setActiveSection("leads");
-            }}
+            onSelectLead={openLead}
             profile={profile}
           />
         )}
 
         {activeSection === "leads" && (
-          <section className="mt-6 grid grid-cols-[minmax(320px,0.85fr)_minmax(420px,1.15fr)] gap-5 max-[1120px]:grid-cols-1">
-            <div className="grid gap-5">
+          <section className={desktopLeads ? "leads-workspace" : "mt-6 grid grid-cols-[minmax(320px,0.85fr)_minmax(420px,1.15fr)] gap-5 max-[1120px]:grid-cols-1"}>
+            <div className={desktopLeads ? "leads-center" : "grid gap-5"}>
+              {desktopLeads && <>
+                <header className="leads-heading"><h1>Leads</h1>
+                  <button className="leads-primary" type="button" aria-expanded={creatingLead} onClick={() => setCreatingLead(!creatingLead)}>{creatingLead ? "Close form" : "+  Add Lead"}</button>
+                </header>
+                <div className="leads-tabs" aria-label="Lead groups">{leadGroups.map(group =>
+                  <button key={group} type="button" aria-pressed={leadGroup === group} onClick={() => setLeadGroup(group)}>
+                    {group}<span>{filteredLeads.filter(lead => matchesLeadGroup(lead, group)).length}</span>
+                  </button>)}</div>
+              </>}
               <LeadFilters
+                compact={desktopLeads}
                 categoryFilter={categoryFilter}
                 locationFilter={locationFilter}
                 ownerFilter={ownerFilter}
@@ -770,34 +827,21 @@ export function SalesPanelClient() {
                 statusFilter={statusFilter}
                 followUpFilter={followUpFilter}
               />
-              <CreateLeadForm
+              {(!desktopLeads || creatingLead) && <CreateLeadForm
                 draft={leadDraft}
                 onChange={setLeadDraft}
                 onSubmit={createLead}
                 saving={saving === "create-lead"}
-              />
-              <LeadList
+              />}
+              {desktopLeads ? <DesktopLeadTable leads={matchingLeads} profiles={data.profiles} selectedId={detailLead?.id} onSelect={setSelectedLeadId} /> : <LeadList
                 leads={filteredLeads}
                 onSelect={setSelectedLeadId}
                 profiles={data.profiles}
                 selectedLeadId={selectedLead?.id ?? null}
-              />
+              />}
             </div>
 
-            <LeadDetail
-              activities={data.activities.filter((activity) => activity.lead_id === selectedLead?.id)}
-              assignmentHistory={data.assignmentHistory.filter((entry) => entry.lead_id === selectedLead?.id)}
-              canReassign={canReassign}
-              lead={selectedLead}
-              onClaim={claimLead}
-              onLogActivity={logActivity}
-              onReassign={reassignLead}
-              onUpdateLead={updateLead}
-              profile={profile}
-              profiles={data.profiles}
-              reminders={data.reminders.filter((reminder) => reminder.lead_id === selectedLead?.id)}
-              saving={saving}
-            />
+            {desktopLeads ? detailLead && <DesktopLeadDetail key={detailLead.id} {...detailProps} lead={detailLead} onClose={() => setSelectedLeadId(null)} /> : <LeadDetail {...detailProps} />}
           </section>
         )}
 
@@ -808,10 +852,7 @@ export function SalesPanelClient() {
             onCancel={cancelReminder}
             onComplete={completeReminder}
             onReschedule={rescheduleReminder}
-            onSelectLead={(id) => {
-              setSelectedLeadId(id);
-              setActiveSection("leads");
-            }}
+            onSelectLead={openLead}
             profiles={data.profiles}
             reminders={data.reminders}
             saving={saving}
@@ -964,6 +1005,7 @@ function DashboardView({
 }
 
 function LeadFilters({
+  compact,
   categoryFilter,
   followUpFilter,
   locationFilter,
@@ -980,6 +1022,7 @@ function LeadFilters({
   setStatusFilter,
   statusFilter,
 }: {
+  compact: boolean;
   categoryFilter: string;
   followUpFilter: string;
   locationFilter: string;
@@ -996,15 +1039,17 @@ function LeadFilters({
   setStatusFilter: (value: string) => void;
   statusFilter: string;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const extraFilterCount = Number(priorityFilter !== "all") + Number(followUpFilter !== "all") + Number(Boolean(locationFilter));
   return (
-    <section className="border border-[#e8e3da] bg-white p-4">
+    <section className={compact ? "leads-filters" : "border border-[#e8e3da] bg-white p-4"} data-expanded={expanded}>
       <div className="grid grid-cols-2 gap-3 max-[700px]:grid-cols-1">
         <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
           Search
           <input
             className="field-control rounded-none bg-white"
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Business, website, phone, contact..."
+            placeholder={compact ? "Search business, contact or category…" : "Business, website, phone, contact..."}
             type="search"
             value={query}
           />
@@ -1055,6 +1100,7 @@ function LeadFilters({
             value={locationFilter}
           />
         </label>
+        {compact && <button className="leads-filter-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Fewer filters" : "More filters"}{extraFilterCount ? ` (${extraFilterCount})` : ""}</button>}
       </div>
     </section>
   );
@@ -1094,6 +1140,89 @@ function CreateLeadForm({
       </button>
     </form>
   );
+}
+
+const leadGroups = ["All Leads", "To Contact", "In Progress", "Proposal Sent", "Clients"];
+
+function matchesLeadGroup(lead: SalesLead, group: string) {
+  switch (group) {
+    case "To Contact": return lead.status === "New" || lead.status === "Not Contacted";
+    case "In Progress": return ["Contacted", "Follow-up Needed", "Meeting Scheduled", "Meeting Completed", "Negotiation"].includes(lead.status);
+    case "Proposal Sent": return lead.status === "Proposal Sent";
+    case "Clients": return lead.status === "Won" || lead.category === "Current Clients / Existing Accounts";
+    default: return true;
+  }
+}
+
+function LeadIcon({name}: {name: string}) {
+  const paths: Record<string, ReactNode> = {
+    dashboard: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
+    people: <><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2zM16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></>,
+    settings: <><path d="m12 3 8 4v5c0 5-4 8-8 10-4-2-8-5-8-10V7z"/><path d="m8 12 3 3 5-6"/></>,
+    phone: <path d="m6 3 4 4-2 3a15 15 0 0 0 6 6l3-2 4 4-2 3C12 23 1 12 3 5z"/>,
+    email: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></>,
+    tag: <><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="8" cy="8" r="1"/></>,
+    globe: <><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></>,
+  };
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
+
+function LeadStatusBadge({status}: {status: LeadStatus}) {
+  return <span className="leads-status" data-status={status}>{status}</span>;
+}
+
+function DesktopLeadTable({leads, profiles, selectedId, onSelect}: {
+  leads: SalesLead[]; profiles: SalesProfile[]; selectedId?: string; onSelect: (id: string) => void;
+}) {
+  if (!leads.length) return <EmptyState text="No prospects match these filters." />;
+  return <div className="leads-table-scroll"><table className="leads-table">
+    <thead><tr>{["Business name", "Category", "Contact", "Status", "Next follow-up", "Sales person"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+    <tbody>{leads.map(lead => {
+      const owner = profiles.find(item => item.id === lead.assigned_to);
+      return <tr key={lead.id} className={selectedId === lead.id ? "is-selected" : undefined} onClick={() => onSelect(lead.id)}>
+        <th scope="row"><button type="button" aria-pressed={selectedId === lead.id} onClick={event => {event.stopPropagation();onSelect(lead.id);}}>{lead.business_name}</button></th>
+        <td><span className="leads-category">{lead.category}</span></td><td>{lead.contact_name || "—"}</td>
+        <td><LeadStatusBadge status={lead.status}/></td><td>{lead.next_follow_up_at ? formatDate(lead.next_follow_up_at) : "—"}</td>
+        <td><span className="leads-person">{owner && <i aria-hidden="true">{owner.initials || makeInitials(owner.full_name)}</i>}{owner?.full_name || "Unassigned"}</span></td>
+      </tr>;
+    })}</tbody>
+  </table></div>;
+}
+
+function DesktopLeadDetail(props: Parameters<typeof LeadDetail>[0] & {lead: SalesLead; onClose: () => void}) {
+  const {lead, profile, profiles, activities, saving} = props;
+  const [tab, setTab] = useState("Details");
+  const [logAction, setLogAction] = useState("");
+  const canEdit = props.canReassign || lead.assigned_to === profile.id;
+  const notes = activities.filter(activity => activity.note?.trim());
+  const record = [
+    ["people", "Contact person", lead.contact_name], ["phone", "Phone", lead.phone], ["email", "Email", lead.email],
+    ["tag", "Category", lead.category], ["globe", "Website", lead.website], ["people", "Sales person", ownerName(lead.assigned_to, profiles)],
+    ["calendar", "Next follow-up", lead.next_follow_up_at && formatDateTime(lead.next_follow_up_at)],
+  ];
+  return <aside className="leads-detail" aria-label="Selected lead">
+    <header><button className="leads-close" type="button" aria-label="Close lead details" onClick={props.onClose}>×</button>
+      <h2>{lead.business_name}</h2><LeadStatusBadge status={lead.status}/>
+      <p>{[lead.category, lead.location].filter(Boolean).join("  ·  ")}</p>
+    </header>
+    <div className="leads-detail-tabs">{["Details", "Activity", "Notes"].map(name => <button key={name} aria-pressed={tab === name} type="button" onClick={() => {setTab(name);setLogAction("");}}>{name}</button>)}</div>
+    {tab === "Details" && <>
+      <dl className="leads-facts">{record.map(([icon,label,value]) => <div key={label}><LeadIcon name={icon!}/><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>
+      <div className="leads-detail-actions">
+        <button className="leads-primary" disabled={!canEdit} type="button" onClick={() => {setLogAction("Log Call");setTab("Activity");}}>Log call</button>
+        <button type="button" disabled={!canEdit} onClick={() => {setLogAction("Add Note");setTab("Notes");}}>Add note</button>
+        <button type="button" onClick={() => setTab("Edit")}>Manage</button>
+      </div>
+    </>}
+    {tab === "Edit" && <LeadDetail {...props} editOnly />}
+    {(tab === "Activity" || tab === "Notes") && <div className="leads-detail-body">
+      {logAction ? <ActivityLogger key={logAction} canEdit={canEdit} lead={lead} onLogActivity={props.onLogActivity} saving={saving === `activity-${lead.id}`} initialAction={logAction} />
+        : <button type="button" disabled={!canEdit} className="leads-primary" onClick={() => setLogAction(tab === "Notes" ? "Add Note" : "Log Call")}>{tab === "Notes" ? "Add note" : "Log activity"}</button>}
+      {(tab === "Notes" ? notes : activities).map(activity => <ActivityCard key={activity.id} activity={activity} profiles={profiles}/>)}
+      {!(tab === "Notes" ? notes : activities).length && <EmptyState text={tab === "Notes" ? "No notes yet." : "No activity yet."}/>}
+    </div>}
+  </aside>;
 }
 
 function LeadList({
@@ -1156,6 +1285,7 @@ function LeadList({
 }
 
 function LeadDetail({
+  editOnly = false,
   activities,
   assignmentHistory,
   canReassign,
@@ -1169,6 +1299,7 @@ function LeadDetail({
   reminders,
   saving,
 }: {
+  editOnly?: boolean;
   activities: SalesActivity[];
   assignmentHistory: SalesAssignmentHistory[];
   canReassign: boolean;
@@ -1311,12 +1442,12 @@ function LeadDetail({
         )}
       </form>
 
-      <ActivityLogger
+      {!editOnly && <ActivityLogger
         canEdit={canEdit}
         lead={lead}
         onLogActivity={onLogActivity}
         saving={saving === `activity-${lead.id}`}
-      />
+      />}
 
       <div className="grid grid-cols-[1fr_0.85fr] gap-5 max-[1050px]:grid-cols-1">
         <Panel title="Activity History">
@@ -1357,11 +1488,13 @@ function LeadDetail({
 }
 
 function ActivityLogger({
+  initialAction,
   canEdit,
   lead,
   onLogActivity,
   saving,
 }: {
+  initialAction?: string;
   canEdit: boolean;
   lead: SalesLead;
   onLogActivity: (input: {
@@ -1374,11 +1507,12 @@ function ActivityLogger({
   }) => void;
   saving: boolean;
 }) {
-  const [activityType, setActivityType] = useState<ActivityType>("WhatsApp Sent");
-  const [outcome, setOutcome] = useState<ActivityOutcome>("Interested");
-  const [followUpChoice, setFollowUpChoice] = useState("5");
+  const preset = quickActivityActions.find(action => action.label === initialAction);
+  const [activityType, setActivityType] = useState<ActivityType>(preset?.type ?? "WhatsApp Sent");
+  const [outcome, setOutcome] = useState<ActivityOutcome>(preset?.outcome ?? "Interested");
+  const [followUpChoice, setFollowUpChoice] = useState(preset?.followUpChoice ?? "5");
   const [customFollowUp, setCustomFollowUp] = useState("");
-  const [followUpStatus, setFollowUpStatus] = useState("Follow-up Needed");
+  const [followUpStatus, setFollowUpStatus] = useState(preset?.followUpStatus ?? "Follow-up Needed");
   const [note, setNote] = useState("");
 
   function submit(event: FormEvent<HTMLFormElement>) {

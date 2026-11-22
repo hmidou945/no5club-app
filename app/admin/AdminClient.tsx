@@ -2,6 +2,8 @@
 
 import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
 import { useMemo, useState } from "react";
+import { useDesktopViewport } from "../components/useDesktopViewport";
+import "./creator-directory.css";
 import { AdminPrivacyTools, adminAction } from "./AdminPrivacyTools";
 import { MfaPanel, type PortalSession } from "../components/MfaPanel";
 import { FOLLOWER_RANGES } from "../lib/follower-ranges";
@@ -37,6 +39,7 @@ type CreatorApplication = {
   insight_file_urls?: string[];
   rate_card_path?: string | null;
   rate_card_url?: string;
+  advertiser_permit_expiry?: string | null;
   status: string | null;
   internal_notes?: string | null;
 };
@@ -71,8 +74,16 @@ type SortMode = "newest" | "oldest" | "followers";
 
 const statusOptions = ["new", "reviewed", "shortlisted", "contacted", "accepted", "rejected"] as const;
 const statusFilters = ["all", ...statusOptions] as const;
+const creatorStatusTitles: Record<string, string> = {
+  new: "New application", accepted: "Accepted", reviewed: "Reviewed",
+  shortlisted: "Shortlisted", contacted: "Contacted", rejected: "Rejected",
+};
 
 export function AdminClient() {
+  const desktop = useDesktopViewport();
+  const [platformFilter, setPlatformFilter] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [drawerClosed, setDrawerClosed] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -93,8 +104,11 @@ export function AdminClient() {
   const [notice, setNotice] = useState("");
 
   const filteredCreators = useMemo(
-    () => sortCreators(filterCreators(data.creators, query, statusFilter, facetFilter), sortMode),
-    [data.creators, facetFilter, query, statusFilter, sortMode],
+    () => sortCreators(filterCreators(data.creators, query, statusFilter, facetFilter).filter(creator =>
+      !desktop || ((!platformFilter || creator.platforms?.includes(platformFilter)) &&
+        (!locationFilter || creator.location === locationFilter))
+    ), sortMode),
+    [data.creators, desktop, facetFilter, locationFilter, platformFilter, query, statusFilter, sortMode],
   );
   const filteredBusinesses = useMemo(
     () => sortBusinesses(filterBusinesses(data.businesses, query, statusFilter, facetFilter), sortMode),
@@ -334,6 +348,91 @@ export function AdminClient() {
           </form>
         </section>
       </main>
+    );
+  }
+
+  if (desktop && activeView === "creators") {
+    const displayedCreator = drawerClosed ? null : selectedCreator;
+    return (
+      <MemberAccessContext.Provider value={session.access_token}>
+        <main className="creator-directory">
+          <aside className="creator-rail">
+            <div className="creator-brand"><img alt="Nº5 CLUB" src="/n5club-wordmark.png" /><span>Admin panel</span></div>
+            <nav aria-label="Administration">
+              <button type="button" aria-current="page" onClick={() => window.scrollTo({top: 0})}><DirectoryIcon name="people" />Creators</button>
+              <button type="button" onClick={() => { setActiveView("businesses"); setFacetFilter("all"); setStatusFilter("all"); setQuery(""); setSortMode("newest"); }}>
+                <DirectoryIcon name="business" />Businesses
+              </button>
+              <button type="button" onClick={() => document.getElementById("member-privacy-tools")?.scrollIntoView({behavior: "smooth"})}><DirectoryIcon name="privacy" />Export &amp; privacy</button>
+              <a href="/sales"><DirectoryIcon name="sales" />Sales panel</a>
+            </nav>
+            <div className="creator-account">
+              <span>{data.operator?.role === "founder_admin" ? "Founder / Admin" : "Operations"}</span>
+              <small title={session.user.email}>{session.user.email}</small>
+              <button type="button" onClick={() => setSession(null)}>Sign out</button>
+            </div>
+          </aside>
+          <section className="creator-workarea">
+            {error && <p role="alert" className="creator-error">{error}</p>}
+            <div className={displayedCreator ? "creator-columns has-detail" : "creator-columns"}>
+              <section className="creator-list" aria-label="Creator applications">
+                <header className="creator-titlebar"><h1>Creators <small>{data.creators.length}</small></h1>
+                  <button type="button" onClick={refresh} disabled={status === "loading"}><DirectoryIcon name="refresh" />{status === "loading" ? "Refreshing…" : "Refresh"}</button>
+                </header>
+                <div className="creator-statuses" aria-label="Filter by application status">
+                  {(["all", "new", "accepted", "shortlisted"] as const).map(item => <button type="button" key={item} aria-pressed={statusFilter === item} onClick={() => setStatusFilter(item)}>
+                    {item === "all" ? "All creators" : item === "new" ? "New applications" : creatorStatusTitles[item]}
+                    <span>{item === "all" ? data.creators.length : data.creators.filter(c => (c.status || "new") === item).length}</span>
+                  </button>)}
+                </div>
+                <div className="creator-filters">
+                  <label className="creator-search"><DirectoryIcon name="search" /><input aria-label="Search creators" placeholder="Search name, handle or email…" value={query} type="search" onChange={e => setQuery(e.target.value)} /></label>
+                  <select aria-label="Category or segment" value={facetFilter} onChange={e => setFacetFilter(e.target.value)}>
+                    <option value="all">Category</option>
+                    {facetOptions.map(item => <option key={item} value={item}>{item.replace(/^Type: /, "")}</option>)}
+                  </select>
+                  <select aria-label="Platform" value={platformFilter} onChange={e => setPlatformFilter(e.target.value)}>
+                    <option value="">Platform</option>
+                    {Array.from(new Set(data.creators.flatMap(c => c.platforms || []))).sort().map(item => <option key={item}>{item}</option>)}
+                  </select>
+                  <select aria-label="Location" value={locationFilter} onChange={e => setLocationFilter(e.target.value)}>
+                    <option value="">Location</option>
+                    {Array.from(new Set(data.creators.flatMap(c => c.location ? [c.location] : []))).sort().map(item => <option key={item}>{item}</option>)}
+                  </select>
+                  <select aria-label="Filter status" value={statusFilter} onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}>
+                    <option value="all">Status</option>
+                    {statusOptions.map(item => <option key={item} value={item}>{creatorStatusTitles[item]}</option>)}
+                  </select>
+                </div>
+                <div className="creator-table-scroll">
+                  <table className="creator-table"><thead><tr>{["Creator","Category","IG followers","Location","Status","Applied"].map(title => <th scope="col" key={title}>{title}</th>)}</tr></thead>
+                    <tbody>{filteredCreators.map(c => (
+                      <tr key={c.id} data-active={displayedCreator?.id === c.id} onClick={() => {setSelectedCreatorId(c.id); setDrawerClosed(false);}}>
+                        <td><button type="button" className="creator-row-name" aria-pressed={displayedCreator?.id === c.id}>
+                          <CreatorDirectoryAvatar creator={c} />
+                          <span><b>{getCreatorName(c)}</b><small>{creatorHandle(c)}</small></span>
+                        </button></td>
+                        <td>{c.creator_types?.length ? <span className="creator-category" title={c.creator_types.join(", ")}>{c.creator_types[0]}{c.creator_types.length > 1 && ` +${c.creator_types.length-1}`}</span> : "—"}</td>
+                        <td>{c.followers?.instagram || "—"}</td><td>{c.location || "—"}</td>
+                        <td><CreatorStatus value={c.status} /></td>
+                        <td><time dateTime={c.created_at} title={formatDate(c.created_at)}>{new Date(c.created_at).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</time></td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                  {!filteredCreators.length && <EmptyState label="No creators match this view." />}
+                </div>
+                <div className="creator-listfoot"><span>{activeCount} {activeCount === 1 ? "creator" : "creators"}</span>
+                  <select aria-label="Sort creators" value={sortMode} onChange={e => setSortMode(e.target.value as SortMode)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="followers">Highest followers</option></select>
+                </div>
+              </section>
+              {displayedCreator && <DesktopCreatorDetail key={displayedCreator.id} creator={displayedCreator} onClose={() => setDrawerClosed(true)}
+                saving={savingKey === `creator-${displayedCreator.id}`} note={noteDrafts[displayedCreator.id] ?? displayedCreator.internal_notes ?? ""}
+                onNote={text => setNoteDrafts(current => ({...current, [displayedCreator.id]: text}))} onUpdate={patch => updateCreator(displayedCreator.id, patch)} />}
+            </div>
+            <AdminPrivacyTools token={session.access_token} role={data.operator?.role || "operations"} form="creator" member={displayedCreator} rows={filteredCreators} tasks={data.tasks} operators={data.operators} logs={data.audit} onRefresh={refresh} onVerified={completeMfa} />
+          </section>
+        </main>
+      </MemberAccessContext.Provider>
     );
   }
 
@@ -666,6 +765,92 @@ function sortBusinesses(businesses: BusinessRequest[], sortMode: SortMode) {
     }
     return new Date(second.created_at).getTime() - new Date(first.created_at).getTime();
   });
+}
+
+function DirectoryIcon({ name }: { name: "people" | "business" | "privacy" | "sales" | "search" | "refresh" }) {
+  const paths = {
+    people: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M17 4a4 4 0 0 1 0 7 M21 21v-2a4 4 0 0 0-3-3.9",
+    business: "M4 8h16v13H4z M8 8V4h8v4 M4 13h16 M10 13v2h4v-2",
+    privacy: "M12 3l8 3v6c0 4-3 7-8 10-5-3-8-6-8-10V6z M9 12l2 2 4-5",
+    sales: "M4 19V5 M4 19h16 M8 15l4-5 3 2 5-7",
+    search: "M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
+    refresh: "M20 9a8 8 0 1 0 0 6 M20 3v6h-6",
+  };
+  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
+}
+
+function creatorHandle(creator: CreatorApplication) {
+  const handles = creator.social_handles ?? {};
+  const platform = (creator.platforms ?? []).find(name => handles[name]);
+  const handle = platform ? handles[platform] : Object.values(handles).find(Boolean);
+  return handle ? `@${handle.replace(/^@/, "")}` : "";
+}
+
+function CreatorStatus({value}: {value: string | null}) {
+  const status = value || "new";
+  return <span className="creator-status" data-status={status}>{creatorStatusTitles[status] || status}</span>;
+}
+
+function CreatorDirectoryAvatar({ creator }: { creator: CreatorApplication }) {
+  const initials = [creator.first_name, creator.last_name].map(name => name?.trim().charAt(0)).join("");
+  return <span className="creator-avatar" aria-hidden="true">{creator.profile_photo_url
+    ? <img src={creator.profile_photo_url} alt="" />
+    : <span>{initials || "·"}</span>}</span>;
+}
+
+function DesktopCreatorDetail({creator, note, onNote, onUpdate, saving, onClose}: {
+  creator: CreatorApplication;
+  note: string;
+  onNote: (value: string) => void;
+  onUpdate: (patch: Partial<Pick<CreatorApplication, "status" | "internal_notes">>) => Promise<void>;
+  saving: boolean;
+  onClose: () => void;
+}) {
+  const [tab, setTab] = useState<"Overview" | "Documents" | "Notes">("Overview");
+  return (
+    <aside className="creator-inspector" aria-label="Creator profile">
+      <header className="creator-inspector-head">
+        <CreatorDirectoryAvatar creator={creator} />
+        <div><h2>{getCreatorName(creator)}</h2><small>{creatorHandle(creator)}</small><CreatorStatus value={creator.status} /></div>
+        <button type="button" aria-label="Close creator profile" onClick={onClose}>×</button>
+      </header>
+      <div className="creator-detail-tabs">{(["Overview","Documents","Notes"] as const).map(item => <button type="button" key={item} aria-pressed={item === tab} onClick={() => setTab(item)}>{item}</button>)}</div>
+      <div className="creator-detail-body">
+        {tab === "Overview" && <>
+          <div className="creator-metrics"><div><strong>{creator.followers?.instagram || "—"}</strong><span>IG followers</span></div>
+            <div><strong>{formatInsightValue(creator.insights, "engagement_rate")}</strong><span>Engagement</span></div></div>
+          <dl className="creator-facts">
+            <div><dt>Category</dt><dd>{formatList(creator.creator_types)}</dd></div>
+            <div><dt>Location</dt><dd>{creator.location || "—"}</dd></div>
+            <div><dt>Audience</dt><dd>{formatInsightValue(creator.insights, "audience_gender")}</dd></div>
+            <div><dt>Languages</dt><dd>{formatList(creator.languages ?? null)}</dd></div>
+            {creator.advertiser_permit_expiry && <div><dt>Permit expiry</dt><dd><time dateTime={creator.advertiser_permit_expiry}>{creator.advertiser_permit_expiry}</time></dd></div>}
+            <div><dt>Applied</dt><dd>{formatDate(creator.created_at)}</dd></div>
+          </dl>
+          <details><summary>Contact &amp; profile</summary><dl className="creator-facts">
+            <div><dt>Email</dt><dd>{creator.email || "—"}</dd></div>
+            <div><dt>Phone</dt><dd>{creator.phone || "—"}</dd></div>
+            {"date_of_birth" in creator && <div><dt>Date of birth</dt><dd>{creator.date_of_birth || "—"}</dd></div>}
+            {"nationality" in creator && <div><dt>Nationality</dt><dd>{creator.nationality || "—"}</dd></div>}
+            {"cultural_background" in creator && <div><dt>Cultural background</dt><dd>{formatList(creator.cultural_background ?? null)}</dd></div>}
+          </dl></details>
+          <details><summary>Socials &amp; insights</summary><CreatorSocials platforms={creator.platforms} handles={creator.social_handles} /><InsightRows creator={creator} /></details>
+          <details><summary>Interests &amp; collaborations</summary><h3>Interests</h3><TagList values={creator.interests} /><h3>Collaboration preferences</h3><TagList values={creator.collaboration_types} /></details>
+          <label className="creator-update">Application status<select disabled={saving} value={creator.status || "new"} onChange={e => onUpdate({status: e.target.value})}>
+            {statusOptions.map(item => <option key={item} value={item}>{creatorStatusTitles[item]}</option>)}
+          </select></label>
+        </>}
+        {tab === "Documents" && <>
+          <h3>Uploaded files</h3>
+          {creator.profile_photo_path && <MemberFileButton memberId={creator.id} path={creator.profile_photo_path}>Profile photo</MemberFileButton>}
+          {getRateCardPath(creator) || getInsightFilePaths(creator).length ? <FileLinks creator={creator} /> : !creator.profile_photo_path && <p>No uploaded files.</p>}
+          <h3>Indexed rates</h3><RateCardRows creator={creator} />
+        </>}
+        {tab === "Notes" && <><label className="creator-notes">Internal notes<textarea rows={6} value={note} placeholder="Add private notes for the team…" onChange={e => onNote(e.target.value)} /></label>
+          <button type="button" className="creator-save" disabled={saving} onClick={() => onUpdate({internal_notes: note})}>{saving ? "Saving…" : "Save notes"}</button></>}
+      </div>
+    </aside>
+  );
 }
 
 function CreatorWorkspace({
