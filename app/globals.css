@@ -1633,8 +1633,11 @@ a:focus-visible {
 @media (min-width: 961px) {
   .desktop-platform-layout {
     display: block;
-    max-width: 920px;
-    padding: 28px 40px 56px;
+    width: 86%;
+    max-width: 112rem;
+    padding: clamp(20px, 3.5vh, 54px) 0 clamp(32px, 5vh, 72px);
+    --form-text-size: clamp(1rem, 1.26vw, 1.5rem);
+    --form-control-height: clamp(48px, 4.15vw, 76px);
   }
 
   .desktop-brand-panel,
@@ -1659,7 +1662,7 @@ a:focus-visible {
   }
 
   .platform-header .n5-logo-image {
-    width: 138px;
+    width: clamp(138px, 12vw, 240px);
   }
 
   .screen-content,
@@ -1671,15 +1674,15 @@ a:focus-visible {
 
   .entry-screen {
     align-items: center;
-    gap: 24px;
-    padding-top: 30px;
+    gap: clamp(20px, 3.4vh, 48px);
+    padding-top: clamp(24px, 4vh, 64px);
   }
 
   .entry-brand-visual {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
-    width: min(100%, 660px);
+    width: min(85%, 116vh, 80rem);
     aspect-ratio: 2.85;
     margin: 0;
     background: transparent;
@@ -1692,12 +1695,12 @@ a:focus-visible {
 
   .entry-logo-block {
     display: block;
-    max-width: 560px;
+    max-width: 64%;
     text-align: center;
   }
 
   .entry-screen h1 {
-    font-size: clamp(28px, 2.5vw, 36px);
+    font-size: clamp(30px, 2.65vw, 56px);
     line-height: 1.08;
     text-wrap: balance;
   }
@@ -1705,32 +1708,41 @@ a:focus-visible {
   .entry-screen .subtitle,
   .flow-copy p {
     margin-top: 10px;
-    font-size: 16px;
+    font-size: var(--form-text-size);
     text-wrap: balance;
   }
 
   .entry-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    max-width: 740px;
+    width: 84%;
+    max-width: 76rem;
     margin: 0;
   }
 
   .choice-card {
     align-content: center;
-    padding: 16px 26px;
+    padding: clamp(16px, 2vh, 28px) clamp(24px, 2.4vw, 48px);
     text-align: center;
+  }
+
+  .choice-card strong {
+    font-size: clamp(18px, 1.5vw, 30px);
+  }
+
+  .choice-card span,
+  .screen-state {
+    font-size: clamp(14px, 1.08vw, 20px);
   }
 
   .form-progress {
     display: flex;
     justify-content: center;
-    gap: 18px;
-    margin: 24px 0 0;
+    gap: clamp(16px, 2vw, 44px);
+    margin: clamp(20px, 3.4vh, 48px) 0 0;
     padding: 0;
     list-style: none;
     color: var(--muted);
-    font-size: 13px;
+    font-size: clamp(14px, 1.12vw, 21px);
   }
 
   .form-progress li {
@@ -1746,8 +1758,21 @@ a:focus-visible {
 
   .flow-screen,
   .confirmation-screen {
-    width: min(100%, 620px);
+    width: 80%;
+    max-width: 92rem;
     margin: 0 auto;
+  }
+
+  .flow-screen {
+    min-height: 59vh;
+    gap: clamp(24px, 4.5vh, 64px);
+    padding-top: clamp(28px, 7vh, 110px);
+  }
+
+  .flow-screen > .stacked-flow,
+  .flow-screen > .consent-block {
+    width: min(100%, 52rem);
+    margin-inline: auto;
   }
 
   .flow-copy {
@@ -1755,12 +1780,41 @@ a:focus-visible {
   }
 
   .flow-copy h1 {
-    font-size: 32px;
+    font-size: clamp(32px, 3vw, 64px);
     text-wrap: balance;
   }
 
   .flow-screen > .chip-group {
     justify-content: center;
+  }
+
+  .flow-screen .chip-group {
+    gap: clamp(10px, 1vw, 20px);
+  }
+
+  .flow-screen .chip,
+  .flow-screen .wide-pill,
+  .flow-screen .mobile-field input,
+  .flow-screen .phone-control select,
+  .flow-screen .phone-control input {
+    min-height: var(--form-control-height);
+    font-size: var(--form-text-size);
+  }
+
+  .flow-screen .chip {
+    padding-inline: clamp(22px, 2vw, 40px);
+  }
+
+  .flow-footer .back-action {
+    min-height: clamp(40px, 3.3vw, 64px);
+    padding-inline: clamp(16px, 1.6vw, 32px);
+    font-size: clamp(14px, 1.1vw, 20px);
+  }
+
+  .flow-footer .arrow-action {
+    min-height: var(--form-control-height);
+    min-width: clamp(76px, 6.4vw, 128px);
+    font-size: clamp(22px, 1.8vw, 34px);
   }
 }
 
