@@ -6,8 +6,12 @@ export const metadata: Metadata = {
   title: "Nº5 CLUB - Admin",
   description: "Secure admin dashboard for Nº5 CLUB submissions.",
   icons: {
-    icon: [{ url: "/n5club-admin-official.png", sizes: "64x64", type: "image/png" }],
-    apple: "/n5club-apple-touch-icon.png?v=5",
+    icon: [
+      { url: "/n5club-admin-mark-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/n5club-admin-mark-64.png", sizes: "64x64", type: "image/png" },
+    ],
+    shortcut: "/n5club-admin-mark-32.png",
+    apple: [{ url: "/n5club-admin-mark-180.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
