@@ -575,7 +575,7 @@ begin
 
   select assigned_to into lead_owner
   from public.sales_leads
-  where id = p_lead_id;
+  where id = p_lead_id for update;
 
   if lead_owner is null then
     raise exception 'Assign or claim this lead before logging activity.';
@@ -589,6 +589,7 @@ begin
     p_next_follow_up_at,
     case
       when p_activity_type in ('Call Completed', 'WhatsApp Sent', 'Email Sent', 'Other')
+        and coalesce(p_follow_up_status,'') not in ('No follow-up','Note')
         and p_outcome not in ('Not Interested')
       then now() + interval '5 days'
       else null
@@ -627,7 +628,7 @@ begin
 
   update public.sales_leads
   set status = coalesce(next_status, status),
-      next_follow_up_at = followup_at,
+      next_follow_up_at = coalesce(followup_at, next_follow_up_at),
       protected_at = coalesce(protected_at, now()),
       updated_by = actor,
       updated_at = now()

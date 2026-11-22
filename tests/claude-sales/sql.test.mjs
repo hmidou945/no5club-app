@@ -26,6 +26,23 @@ try {
     ('${leadA}','Fixture A','${alice}'),('${leadB}','Fixture B','${bob}');
     select set_config('request.jwt.claim.sub','',false);`);
   const migration=await readFile(new URL('../../supabase-claude-sales-setup.sql',import.meta.url),'utf8');
+  await pg.exec(await readFile(new URL('../../supabase-sales-follow-up-activity.sql',import.meta.url),'utf8'));
+  await pg.exec(`begin; select set_config('request.jwt.claim.sub','${bob}',true);`);
+  const log=(id,date,status)=>pg.query('select public.sales_log_activity($1,$2,$3,$4,$5,$6)',[id,'Other','Other','Fixture note',date,status]);
+  await log(leadB,null,'No follow-up');
+  assert.equal((await pg.query('select count(*)::int n from sales_reminders')).rows[0].n,0);
+  await log(leadB,'2030-01-10T09:00:00Z','Follow-up Needed');
+  await log(leadB,'2030-01-12T09:00:00Z','Follow-up Needed');
+  await log(leadB,null,'No follow-up');
+  const scheduled=await pg.query('select r.assigned_to,r.due_at=l.next_follow_up_at as synced,l.meeting_at,r.due_at from sales_reminders r join sales_leads l on r.lead_id=l.id');
+  assert.equal(scheduled.rows.length,1);
+  assert.equal(scheduled.rows[0].assigned_to,bob);
+  assert.equal(scheduled.rows[0].synced,true);
+  assert.equal(scheduled.rows[0].meeting_at,null);
+  assert.equal(new Date(scheduled.rows[0].due_at).toISOString(),'2030-01-12T09:00:00.000Z');
+  await assert.rejects(log(leadA,null,'No follow-up'),/assigned owner/);
+  await pg.exec('rollback');
+  console.log('PASS: assigned representative, protected lead, note, scheduling, rescheduling and separate meeting date.');
   await pg.exec(migration);
   await pg.exec(migration);
   await pg.exec(`insert into claude_private.connections(token_hash,sales_profile_id,enabled,expires_at) values

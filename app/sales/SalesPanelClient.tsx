@@ -312,6 +312,24 @@ export function SalesPanelClient() {
     [canSeeTeam, data, profile],
   );
 
+  useEffect(() => {
+    if (activeSection !== "dashboard" || !session || !profile || mfaPending) return;
+    let cancelled = false;
+    async function refreshReminders() {
+      if (document.hidden) return;
+      try {
+        const reminders = await fetchSupabase<SalesReminder>("sales_reminders", session!.access_token, "select=*&order=due_at.asc");
+        if (!cancelled) setData(current => ({ ...current, reminders }));
+      } catch {
+        // Keep the last successful dashboard snapshot on a temporary network failure.
+      }
+    }
+    void refreshReminders();
+    const timer = window.setInterval(refreshReminders, 60000);
+    window.addEventListener("focus", refreshReminders);
+    return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener("focus", refreshReminders); };
+  }, [activeSection, session, profile, mfaPending]);
+
   function openLead(id: string) {
     if (desktop) {
       setLeadGroup("All Leads");
@@ -485,7 +503,7 @@ export function SalesPanelClient() {
     note: string;
     outcome: ActivityOutcome;
   }) {
-    if (!session) return;
+    if (!session) return false;
     setSaving(`activity-${input.leadId}`);
     setError("");
 
@@ -500,9 +518,11 @@ export function SalesPanelClient() {
       });
       await refresh();
       setNotice("Activity logged and follow-up updated.");
+      return true;
     } catch (activityError) {
       console.error(activityError);
-      setError("Impossible d'ajouter l'activite. Le lead doit etre assigne a toi ou a ton equipe.");
+      setError("Activity could not be saved. Check the lead assignment and try again.");
+      return false;
     } finally {
       setSaving("");
     }
@@ -905,9 +925,9 @@ function DashboardView({
       </div>
 
       <div className="grid grid-cols-[1.05fr_0.95fr] gap-5 max-[1050px]:grid-cols-1">
-        <Panel title="Follow-ups due and overdue">
+        <Panel title="Follow-up schedule">
           <div className="grid gap-3">
-            {[...dashboard.overdue, ...dashboard.dueToday].slice(0, 8).map((reminder) => {
+            {dashboard.schedule.map((reminder) => {
               const lead = data.leads.find((item) => item.id === reminder.lead_id);
               return (
                 <button
@@ -918,14 +938,14 @@ function DashboardView({
                 >
                   <span className="text-sm font-bold">{lead?.business_name ?? "Unknown lead"}</span>
                   <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
-                    {isOverdue(reminder.due_at) ? "Overdue" : "Due today"} · {formatDate(reminder.due_at)}
+                    {isOverdue(reminder.due_at) ? "Overdue" : isSameDay(reminder.due_at, new Date()) ? "Due today" : "Upcoming"} · {formatDate(reminder.due_at)}
                   </span>
                   {reminder.note && <span className="text-sm text-[#6f6f6f]">{reminder.note}</span>}
                 </button>
               );
             })}
-            {dashboard.overdue.length + dashboard.dueToday.length === 0 && (
-              <EmptyState text="No due or overdue follow-ups." />
+            {dashboard.schedule.length === 0 && (
+              <EmptyState text="No open follow-ups." />
             )}
           </div>
         </Panel>
@@ -1198,7 +1218,7 @@ function DesktopLeadDetail(props: Parameters<typeof LeadDetail>[0] & {lead: Sale
   const {lead, profile, profiles, activities, saving} = props;
   const [tab, setTab] = useState("Details");
   const [logAction, setLogAction] = useState("");
-  const canEdit = props.canReassign || lead.assigned_to === profile.id;
+  const canEdit = Boolean(lead.assigned_to && (props.canReassign || lead.assigned_to === profile.id));
   const notes = activities.filter(activity => activity.note?.trim());
   const record = [
     ["people", "Contact person", lead.contact_name], ["phone", "Phone", lead.phone], ["email", "Email", lead.email],
@@ -1213,13 +1233,15 @@ function DesktopLeadDetail(props: Parameters<typeof LeadDetail>[0] & {lead: Sale
     <div className="leads-detail-tabs">{["Details", "Activity", "Notes"].map(name => <button key={name} aria-pressed={tab === name} type="button" onClick={() => {setTab(name);setLogAction("");}}>{name}</button>)}</div>
     {tab === "Details" && <>
       <dl className="leads-facts">{record.map(([icon,label,value]) => <div key={label}><LeadIcon name={icon!}/><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>
+      {!lead.assigned_to && <button className="leads-primary" type="button" disabled={saving === `claim-${lead.id}`} onClick={() => props.onClaim(lead.id)}>Claim lead to log activity</button>}
+      {lead.assigned_to && !canEdit && <p className="sales-owner-hint">Assigned to {ownerName(lead.assigned_to, profiles)}. Ask your manager to reassign this lead to you to log activity.</p>}
       <div className="leads-detail-actions">
         <button className="leads-primary" disabled={!canEdit} type="button" onClick={() => {setLogAction("Log Call");setTab("Activity");}}>Log call</button>
         <button type="button" disabled={!canEdit} onClick={() => {setLogAction("Add Note");setTab("Notes");}}>Add note</button>
         <button type="button" onClick={() => setTab("Edit")}>Manage</button>
       </div>
     </>}
-    {tab === "Edit" && <LeadDetail {...props} editOnly />}
+    {tab === "Edit" && <><button className="sales-schedule-action" type="button" disabled={!canEdit} onClick={() => {setLogAction("Schedule follow-up");setTab("Activity");}}>Schedule next follow-up</button><LeadDetail {...props} editOnly /></>}
     {(tab === "Activity" || tab === "Notes") && <div className="leads-detail-body">
       {logAction ? <ActivityLogger key={logAction} canEdit={canEdit} lead={lead} onLogActivity={props.onLogActivity} saving={saving === `activity-${lead.id}`} initialAction={logAction} />
         : <button type="button" disabled={!canEdit} className="leads-primary" onClick={() => setLogAction(tab === "Notes" ? "Add Note" : "Log Call")}>{tab === "Notes" ? "Add note" : "Log activity"}</button>}
@@ -1316,7 +1338,7 @@ function LeadDetail({
     leadId: string;
     note: string;
     outcome: ActivityOutcome;
-  }) => void;
+  }) => Promise<boolean>;
   onReassign: (id: string, newOwner: string, reason: string) => void;
   onUpdateLead: (id: string, patch: Partial<SalesLead>) => void;
   profile: SalesProfile;
@@ -1508,28 +1530,29 @@ function ActivityLogger({
     leadId: string;
     note: string;
     outcome: ActivityOutcome;
-  }) => void;
+  }) => Promise<boolean>;
   saving: boolean;
 }) {
   const preset = quickActivityActions.find(action => action.label === initialAction);
-  const [activityType, setActivityType] = useState<ActivityType>(preset?.type ?? "WhatsApp Sent");
-  const [outcome, setOutcome] = useState<ActivityOutcome>(preset?.outcome ?? "Interested");
-  const [followUpChoice, setFollowUpChoice] = useState(preset?.followUpChoice ?? "5");
+  const scheduling = initialAction === "Schedule follow-up";
+  const [activityType, setActivityType] = useState<ActivityType>(preset?.type ?? (scheduling ? "Other" : "WhatsApp Sent"));
+  const [outcome, setOutcome] = useState<ActivityOutcome>(preset?.outcome ?? (scheduling ? "Other" : "Interested"));
+  const [followUpChoice, setFollowUpChoice] = useState(initialAction === "Schedule follow-up" ? "custom" : preset?.followUpChoice ?? "5");
   const [customFollowUp, setCustomFollowUp] = useState("");
   const [followUpStatus, setFollowUpStatus] = useState(preset?.followUpStatus ?? "Follow-up Needed");
   const [note, setNote] = useState("");
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onLogActivity({
+    const saved = await onLogActivity({
       activityType,
       followUpAt: resolveFollowUp(followUpChoice, customFollowUp),
-      followUpStatus,
+      followUpStatus: followUpChoice === "none" ? "No follow-up" : followUpStatus,
       leadId: lead.id,
       note,
       outcome,
     });
-    setNote("");
+    if (saved) setNote("");
   }
 
   return (
@@ -1579,7 +1602,7 @@ function ActivityLogger({
           }}
         />
         {followUpChoice === "custom" ? (
-          <TextField label="Custom follow-up date" type="date" value={customFollowUp} onChange={setCustomFollowUp} />
+          <TextField label="Next follow-up date" required type="date" value={customFollowUp} onChange={setCustomFollowUp} />
         ) : (
           <TextField label="Follow-up status" value={followUpStatus} onChange={setFollowUpStatus} />
         )}
@@ -2123,6 +2146,7 @@ function buildDashboard(data: SalesData, profile: SalesProfile | null, canSeeTea
     dueToday,
     overdue,
     personalLeads: data.leads.filter((lead) => lead.assigned_to === profile?.id),
+    schedule: [...openReminders].sort((a,b) => Date.parse(a.due_at) - Date.parse(b.due_at)),
     recentActivities: data.activities.filter((activity) =>
       canSeeTeam || visibleLeads.some((lead) => lead.id === activity.lead_id),
     ),

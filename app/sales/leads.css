@@ -104,3 +104,14 @@
 .leads-shell .sales-empty { border: 0; border-radius: 6px; background: #f5f1ec; padding: 14px; }
 .leads-shell .sales-panel-card :is(form, article, button.border, div.border) { border-radius: 6px; }
 .leads-shell .sales-panel-card .field-control { min-width: 0; border-radius: 6px; }
+.leads-center > form .field-control, .leads-detail .field-control, .leads-detail textarea {
+  background: #f8f5f1; border: 1px solid #ded6cd; border-radius: 6px; color: #27211d;
+}
+.leads-detail :is(form,fieldset,label) { min-width: 0; }
+.leads-detail form { background: transparent; border: 0; padding: 8px 0; }
+.leads-detail form label { text-transform: none; letter-spacing: normal; color: #645a51; }
+.leads-detail .field-control { width:100%; min-height: 38px; }
+.leads-detail > section > div:first-child { padding: 12px 0; border: 0; background: transparent; }
+.leads-detail > section > div:first-child h2, .leads-detail > section > div:first-child h2 + p { display:none; }
+.sales-owner-hint { color: #675a4d; margin-bottom: 12px; }
+.sales-schedule-action { display:block; margin:14px 0; padding:8px 12px; border:1px solid #ded6cd; border-radius:6px; }
