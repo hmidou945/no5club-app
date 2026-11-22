@@ -1156,7 +1156,7 @@ function CreateLeadForm({
         <TextField label="Contact role" value={draft.contact_role} onChange={(value) => onChange({ ...draft, contact_role: value })} />
       </div>
       <button
-        className="mt-4 h-11 w-full bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
+        className="sales-lead-submit mt-4 h-11 w-full bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
         disabled={saving || !draft.business_name.trim()}
         type="submit"
       >
@@ -1455,7 +1455,7 @@ function LeadDetail({
           <TextField label="Meeting details" value={draft.meeting_details} onChange={(value) => setDraft({ ...draft, meeting_details: value })} />
         </fieldset>
         <button
-          className="mt-4 h-11 bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
+          className="sales-lead-submit mt-4 h-11 bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
           disabled={!canEdit || saving === `lead-${lead.id}`}
           type="submit"
         >

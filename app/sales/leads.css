@@ -32,8 +32,9 @@
 .leads-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .leads-heading h1, .leads-detail h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; line-height: 1.12; letter-spacing: -.035em; }
 .leads-heading h1 { font-size: clamp(29px, 2.5vw, 42px); }
-.leads-primary, .leads-detail-actions button { border-radius: 6px; font-weight: 600; font-size: 13px; padding: 8px 15px; }
-.leads-shell .leads-primary { background: #30251d; color: white; border: 1px solid #30251d; }
+.leads-primary, .leads-detail-actions button, .leads-shell .sales-lead-submit { border-radius: 6px; font-weight: 600; font-size: 13px; padding: 8px 15px; }
+.leads-shell :is(.leads-primary, .sales-lead-submit) { background: #30251d; color: white; border: 1px solid #30251d; }
+.leads-shell .sales-lead-submit { height: auto; line-height: inherit; text-transform: none; letter-spacing: normal; }
 .leads-tabs, .leads-detail-tabs { display: flex; border-bottom: 1px solid var(--leads-line); overflow: auto; }
 .leads-tabs button, .leads-detail-tabs button { border-bottom: 2px solid transparent; color: #70665d; font-size: 12px; font-weight: 550; white-space: nowrap; padding: 10px clamp(7px, .85vw, 17px); }
 .leads-tabs button[aria-pressed="true"], .leads-detail-tabs button[aria-pressed="true"] { color: var(--leads-ink); border-color: #43352c; font-weight: 700; }
