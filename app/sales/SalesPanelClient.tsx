@@ -882,7 +882,7 @@ export function SalesPanelClient() {
               />}
             </div>
 
-            {detailLead && (desktopLeads ? <DesktopLeadDetail key={detailLead.id} {...detailProps} lead={detailLead} onClose={() => setSelectedLeadId(null)} /> : <div><button onClick={() => setSelectedLeadId(null)}>Close lead details</button><LeadDetail {...detailProps} /></div>)}
+            {detailLead && <DesktopLeadDetail key={detailLead.id} {...detailProps} lead={detailLead} onClose={() => setSelectedLeadId(null)} />}
           </section>
         )}
 
@@ -1247,7 +1247,7 @@ function DesktopLeadDetail(props: Parameters<typeof LeadDetail>[0] & {lead: Sale
       <h2>{lead.business_name}</h2><LeadStatusBadge status={lead.status}/>
       <p>{[lead.category, lead.location].filter(Boolean).join("  ·  ")}</p>
     </header>
-    <div className="leads-detail-tabs">{["Details", "Activity", "Notes"].map(name => <button key={name} aria-pressed={tab === name} type="button" onClick={() => {setTab(name);setLogAction("");}}>{name}</button>)}</div>
+    <div className="leads-detail-tabs">{["Details", "Activity", "Notes"].map(name => <button key={name} aria-pressed={tab === name} type="button" onClick={() => {setTab(name);setLogAction(name === "Activity" && canEdit ? "Log Call" : "");}}>{name}</button>)}</div>
     {tab === "Details" && <>
       <dl className="leads-facts">{record.map(([icon,label,value]) => <div key={label}><LeadIcon name={icon!}/><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>
       {!lead.assigned_to && <button className="leads-primary" type="button" disabled={saving === `claim-${lead.id}`} onClick={() => props.onClaim(lead.id)}>Claim lead to log activity</button>}
@@ -1291,16 +1291,14 @@ function LeadList({
         {leads.map((lead) => {
           const owner = profiles.find((item) => item.id === lead.assigned_to);
           return (
-            <button
+            <article
               className={`grid w-full gap-2 border-b border-[#dedbd8] p-4 text-left hover:bg-[#faf9f8] ${
                 selectedLeadId === lead.id ? "bg-[#faf9f8]" : "bg-white"
               }`}
               key={lead.id}
-              onClick={() => onSelect(lead.id)}
-              type="button"
             >
               <div className="flex items-start justify-between gap-3">
-                <span className="text-base font-bold">{lead.business_name}</span>
+                <button type="button" className="text-left text-base font-bold" aria-pressed={selectedLeadId === lead.id} onClick={() => onSelect(lead.id)}>{lead.business_name}</button>
                 <span className={priorityClass(lead.priority)}>{lead.priority}</span>
               </div>
               <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-[#716b67]">
@@ -1320,7 +1318,7 @@ function LeadList({
                   Follow-up: {lead.next_follow_up_at ? formatDate(lead.next_follow_up_at) : "None"}
                 </span>
               </div>
-            </button>
+            </article>
           );
         })}
         {leads.length === 0 && <EmptyState text="No prospects match these filters." />}

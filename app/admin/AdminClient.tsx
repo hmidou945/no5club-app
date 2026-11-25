@@ -892,7 +892,7 @@ function CreatorWorkspace({
   selectedCreator: CreatorApplication | null;
   setNoteDrafts: Dispatch<SetStateAction<Record<string, string>>>;
 }) {
-  if (creators.length === 0) {
+  if (creators.length === 0 && !selectedCreator) {
     return <EmptyState label="No creator applications yet." />;
   }
 
@@ -903,20 +903,18 @@ function CreatorWorkspace({
           const isSelected = selectedCreator?.id === creator.id;
 
           return (
-            <button
+            <article
               className={[
                 "border bg-white p-4 text-left transition",
                 isSelected ? "border-[#121212]" : "border-[#dedbd8] hover:border-[#776b65]",
               ].join(" ")}
               key={creator.id}
-              onClick={() => onSelectCreator(creator.id)}
-              type="button"
             >
               <div className="flex items-start gap-3">
                 <CreatorAvatar creator={creator} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="truncate font-semibold">{getCreatorName(creator)}</p>
+                    <button type="button" className="truncate text-left font-semibold" aria-pressed={isSelected} onClick={() => onSelectCreator(creator.id)}>{getCreatorName(creator)}</button>
                     <Status label={creator.status || "new"} />
                   </div>
                   <p className="mt-1 truncate text-sm text-[#6f6f6f]">
@@ -930,7 +928,7 @@ function CreatorWorkspace({
                 <MiniMetric label="Story" value={formatInsightValue(creator.insights, "avg_story_views")} />
                 <MiniMetric label="Eng." value={formatInsightValue(creator.insights, "engagement_rate")} />
               </div>
-            </button>
+            </article>
           );
         })}
       </div>

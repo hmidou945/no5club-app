@@ -116,3 +116,6 @@
 .leads-detail > section > div:first-child h2, .leads-detail > section > div:first-child h2 + p { display:none; }
 .sales-owner-hint { color: #675a4d; margin-bottom: 12px; }
 .sales-schedule-action { display:block; margin:14px 0; padding:8px 12px; border:1px solid #ded6cd; border-radius:6px; }
+@media (max-width: 960px) {
+  [data-sales-section] .leads-detail { position: static; max-height: none; }
+}
