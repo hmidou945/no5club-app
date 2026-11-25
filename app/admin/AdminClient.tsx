@@ -4,8 +4,10 @@ import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
 import { useMemo, useState } from "react";
 import { useDesktopViewport } from "../components/useDesktopViewport";
 import "./creator-directory.css";
+import { CreatorFilters, matchesCreatorFilters, type CreatorFilterState } from "./CreatorFilters";
 import { AdminPrivacyTools, adminAction } from "./AdminPrivacyTools";
 import { MfaPanel, type PortalSession } from "../components/MfaPanel";
+import { usePortalSession } from "../components/usePortalSession";
 import { FOLLOWER_RANGES } from "../lib/follower-ranges";
 import { MemberAccessContext, MemberFileButton } from "./MemberFiles";
 
@@ -74,6 +76,7 @@ type SortMode = "newest" | "oldest" | "followers";
 
 const statusOptions = ["new", "reviewed", "shortlisted", "contacted", "accepted", "rejected"] as const;
 const statusFilters = ["all", ...statusOptions] as const;
+const creatorStatuses = ["new", "reviewed", "accepted", "rejected"] as const;
 const creatorStatusTitles: Record<string, string> = {
   new: "New application", accepted: "Accepted", reviewed: "Reviewed",
   shortlisted: "Shortlisted", contacted: "Contacted", rejected: "Rejected",
@@ -81,12 +84,15 @@ const creatorStatusTitles: Record<string, string> = {
 
 export function AdminClient() {
   const desktop = useDesktopViewport();
+  const [groups, setGroups] = useState<CreatorFilterState>({});
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [platformFilter, setPlatformFilter] = useState("");
-  const [locationFilter, setLocationFilter] = useState("");
-  const [drawerClosed, setDrawerClosed] = useState(false);
+  const [drawerClosed, setDrawerClosed] = useState(true);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const portal = usePortalSession("admin", completeMfa);
   const [session, setSession] = useState<Session | null>(null);
   const [data, setData] = useState<DashboardData>({ creators: [], businesses: [], operator: null, tasks: [], operators: [], audit: [] });
   const [mfaPending, setMfaPending] = useState(false);
@@ -105,10 +111,9 @@ export function AdminClient() {
 
   const filteredCreators = useMemo(
     () => sortCreators(filterCreators(data.creators, query, statusFilter, facetFilter).filter(creator =>
-      !desktop || ((!platformFilter || creator.platforms?.includes(platformFilter)) &&
-        (!locationFilter || creator.location === locationFilter))
+      matchesCreatorFilters(creator, groups, from, to) && (!desktop || !platformFilter || creator.platforms?.includes(platformFilter))
     ), sortMode),
-    [data.creators, desktop, facetFilter, locationFilter, platformFilter, query, statusFilter, sortMode],
+    [data.creators, desktop, facetFilter, platformFilter, query, statusFilter, sortMode, groups, from, to],
   );
   const filteredBusinesses = useMemo(
     () => sortBusinesses(filterBusinesses(data.businesses, query, statusFilter, facetFilter), sortMode),
@@ -122,15 +127,14 @@ export function AdminClient() {
     [activeView, data.businesses, data.creators],
   );
   const selectedCreator = useMemo(
-    () => filteredCreators.find((creator) => creator.id === selectedCreatorId) ?? filteredCreators[0] ?? null,
-    [filteredCreators, selectedCreatorId],
+    () => data.creators.find((creator) => creator.id === selectedCreatorId) ?? null,
+    [data.creators, selectedCreatorId],
   );
   const selectedBusiness = useMemo(
     () =>
-      filteredBusinesses.find((business) => business.id === selectedBusinessId) ??
-      filteredBusinesses[0] ??
+      data.businesses.find((business) => business.id === selectedBusinessId) ??
       null,
-    [filteredBusinesses, selectedBusinessId],
+    [data.businesses, selectedBusinessId],
   );
   const stats = useMemo(() => {
     const creators = data.creators.length;
@@ -166,6 +170,7 @@ export function AdminClient() {
       }
 
       const nextSession = await signIn(email, password);
+      setPassword("");
       if (nextSession.user.factors?.some(factor => factor.status === "verified")) {
         setSession(nextSession);
         setMfaPending(true);
@@ -174,6 +179,7 @@ export function AdminClient() {
       }
       const nextData = await loadDashboardData(nextSession.access_token);
       setSession(nextSession);
+      await portal.save(nextSession);
       setData(nextData);
       setStatus("idle");
     } catch (loginError) {
@@ -248,6 +254,7 @@ export function AdminClient() {
   async function completeMfa(nextSession: PortalSession) {
     try {
       const nextData = await loadDashboardData(nextSession.access_token);
+      await portal.save(nextSession);
       setSession(nextSession);
       setData(nextData);
       setMfaPending(false);
@@ -258,11 +265,11 @@ export function AdminClient() {
 
   if (!session) {
     return (
-      <main className="min-h-screen bg-white text-[#121212]">
+      <main className="panel-login min-h-screen text-[#282522]">
         <section className="mx-auto grid min-h-screen w-full max-w-[1180px] grid-cols-[0.9fr_1fr] items-center gap-16 px-8 py-10 max-[860px]:grid-cols-1 max-[620px]:px-5">
           <div>
             <img alt="Nº5 CLUB" className="h-auto w-[260px] max-w-full" src="/n5club-wordmark.png" />
-            <p className="mt-14 text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
+            <p className="mt-14 text-xs font-bold uppercase tracking-[0.22em] text-[#776b65]">
               Admin portal
             </p>
             <h1 className="mt-5 max-w-[560px] text-6xl font-semibold leading-[0.95] tracking-[-0.05em] max-[620px]:text-4xl">
@@ -274,10 +281,10 @@ export function AdminClient() {
           </div>
 
           <form
-            className="border border-[#e8e3da] bg-[#fbfaf7] p-8 max-[620px]:p-5"
+            className="border border-[#dedbd8] bg-[#faf9f8] p-8 max-[620px]:p-5"
             onSubmit={handleLogin}
           >
-            <div className="grid grid-cols-2 border border-[#d8d2c7] bg-white p-1">
+            <div className="grid grid-cols-2 border border-[#d6d2cf] bg-white p-1">
               <button
                 className={authMode === "login" ? "auth-tab active" : "auth-tab"}
                 onClick={() => {
@@ -313,6 +320,8 @@ export function AdminClient() {
                 className="field-control rounded-none bg-white"
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="admin@n5club.ae"
+                name="email"
+                autoComplete="username"
                 type="email"
                 value={email}
               />
@@ -328,14 +337,17 @@ export function AdminClient() {
                 className="field-control rounded-none bg-white"
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Password"
+                name="password"
+                autoComplete={authMode === "signup" ? "new-password" : "current-password"}
                 type="password"
                 value={password}
               />
             </label>
+            {authMode === "login" && <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={portal.remember} onChange={event => portal.setRemember(event.target.checked)} /> Remember me</label>}
             {notice && <p className="mt-4 text-sm font-semibold text-[#3f7a4e]">{notice}</p>}
             {error && <p className="mt-4 text-sm font-semibold text-[#9b372b]">{error}</p>}
             <button
-              className="mt-7 h-14 w-full rounded-none bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.16em] text-white disabled:opacity-60"
+              className="mt-7 h-14 w-full rounded-none bg-[#756963] px-5 text-sm font-bold uppercase tracking-[0.16em] text-white disabled:opacity-60"
               disabled={status === "loading"}
               type="submit"
             >
@@ -351,7 +363,7 @@ export function AdminClient() {
     );
   }
 
-  if (desktop && activeView === "creators") {
+  if (desktop) {
     const displayedCreator = drawerClosed ? null : selectedCreator;
     return (
       <MemberAccessContext.Provider value={session.access_token}>
@@ -359,8 +371,8 @@ export function AdminClient() {
           <aside className="creator-rail">
             <div className="creator-brand"><img alt="Nº5 CLUB" src="/n5club-wordmark.png" /><span>Admin panel</span></div>
             <nav aria-label="Administration">
-              <button type="button" aria-current="page" onClick={() => window.scrollTo({top: 0})}><DirectoryIcon name="people" />Creators</button>
-              <button type="button" onClick={() => { setActiveView("businesses"); setFacetFilter("all"); setStatusFilter("all"); setQuery(""); setSortMode("newest"); }}>
+              <button type="button" aria-current={activeView === "creators" ? "page" : undefined} onClick={() => {setActiveView("creators"); setFacetFilter("all"); setStatusFilter("all"); setQuery("");}}><DirectoryIcon name="people" />Creators</button>
+              <button type="button" aria-current={activeView === "businesses" ? "page" : undefined} onClick={() => { setActiveView("businesses"); setFacetFilter("all"); setStatusFilter("all"); setQuery(""); setSortMode("newest"); }}>
                 <DirectoryIcon name="business" />Businesses
               </button>
               <button type="button" onClick={() => document.getElementById("member-privacy-tools")?.scrollIntoView({behavior: "smooth"})}><DirectoryIcon name="privacy" />Export &amp; privacy</button>
@@ -369,46 +381,47 @@ export function AdminClient() {
             <div className="creator-account">
               <span>{data.operator?.role === "founder_admin" ? "Founder / Admin" : "Operations"}</span>
               <small title={session.user.email}>{session.user.email}</small>
-              <button type="button" onClick={() => setSession(null)}>Sign out</button>
+              <button type="button" onClick={async () => { await portal.clear(); setSession(null); }}>Sign out</button>
             </div>
           </aside>
           <section className="creator-workarea">
             {error && <p role="alert" className="creator-error">{error}</p>}
-            <div className={displayedCreator ? "creator-columns has-detail" : "creator-columns"}>
+            {activeView === "businesses" ? <section className="creator-list">
+              <header className="creator-titlebar"><h1>Businesses <small>{data.businesses.length}</small></h1><button onClick={refresh}>Refresh</button></header>
+              <div className="creator-filters"><input className="creator-search" type="search" aria-label="Search business requests" placeholder="Search submitted forms…" value={query} onChange={event => setQuery(event.target.value)} />
+                <select aria-label="Business category" value={facetFilter} onChange={event => setFacetFilter(event.target.value)}><option value="all">All categories</option>{facetOptions.map(value => <option key={value}>{value}</option>)}</select>
+                <select aria-label="Business status" value={statusFilter} onChange={event => setStatusFilter(event.target.value as typeof statusFilter)}>{statusFilters.map(value => <option key={value} value={value}>{creatorStatusTitles[value] || "All statuses"}</option>)}</select>
+                <select aria-label="Sort requests" value={sortMode} onChange={event => setSortMode(event.target.value as SortMode)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+              </div>
+              <BusinessWorkspace businesses={filteredBusinesses} selectedBusiness={selectedBusiness} onSelectBusiness={setSelectedBusinessId} onUpdateBusiness={updateBusiness} savingKey={savingKey} noteDrafts={noteDrafts} setNoteDrafts={setNoteDrafts} />
+            </section> : <div className={displayedCreator ? "creator-columns has-detail" : "creator-columns"}>
               <section className="creator-list" aria-label="Creator applications">
                 <header className="creator-titlebar"><h1>Creators <small>{data.creators.length}</small></h1>
                   <button type="button" onClick={refresh} disabled={status === "loading"}><DirectoryIcon name="refresh" />{status === "loading" ? "Refreshing…" : "Refresh"}</button>
                 </header>
                 <div className="creator-statuses" aria-label="Filter by application status">
-                  {(["all", "new", "accepted", "shortlisted"] as const).map(item => <button type="button" key={item} aria-pressed={statusFilter === item} onClick={() => setStatusFilter(item)}>
+                  {(["all", "new", "accepted", "rejected"] as const).map(item => <button type="button" key={item} aria-pressed={statusFilter === item} onClick={() => setStatusFilter(item)}>
                     {item === "all" ? "All creators" : item === "new" ? "New applications" : creatorStatusTitles[item]}
                     <span>{item === "all" ? data.creators.length : data.creators.filter(c => (c.status || "new") === item).length}</span>
                   </button>)}
                 </div>
                 <div className="creator-filters">
                   <label className="creator-search"><DirectoryIcon name="search" /><input aria-label="Search creators" placeholder="Search name, handle or email…" value={query} type="search" onChange={e => setQuery(e.target.value)} /></label>
-                  <select aria-label="Category or segment" value={facetFilter} onChange={e => setFacetFilter(e.target.value)}>
-                    <option value="all">Category</option>
-                    {facetOptions.map(item => <option key={item} value={item}>{item.replace(/^Type: /, "")}</option>)}
-                  </select>
                   <select aria-label="Platform" value={platformFilter} onChange={e => setPlatformFilter(e.target.value)}>
                     <option value="">Platform</option>
                     {Array.from(new Set(data.creators.flatMap(c => c.platforms || []))).sort().map(item => <option key={item}>{item}</option>)}
                   </select>
-                  <select aria-label="Location" value={locationFilter} onChange={e => setLocationFilter(e.target.value)}>
-                    <option value="">Location</option>
-                    {Array.from(new Set(data.creators.flatMap(c => c.location ? [c.location] : []))).sort().map(item => <option key={item}>{item}</option>)}
-                  </select>
                   <select aria-label="Filter status" value={statusFilter} onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}>
                     <option value="all">Status</option>
-                    {statusOptions.map(item => <option key={item} value={item}>{creatorStatusTitles[item]}</option>)}
+                    {creatorStatuses.map(item => <option key={item} value={item}>{creatorStatusTitles[item]}</option>)}
                   </select>
                 </div>
                 <div className="creator-table-scroll">
+                  <CreatorFilters profiles={data.creators} sensitive={data.operator?.role === "founder_admin"} filters={groups} onChange={setGroups} from={from} to={to} onFrom={setFrom} onTo={setTo} />
                   <table className="creator-table"><thead><tr>{["Creator","Category","IG followers","Location","Status","Applied"].map(title => <th scope="col" key={title}>{title}</th>)}</tr></thead>
                     <tbody>{filteredCreators.map(c => (
-                      <tr key={c.id} data-active={displayedCreator?.id === c.id} onClick={() => {setSelectedCreatorId(c.id); setDrawerClosed(false);}}>
-                        <td><button type="button" className="creator-row-name" aria-pressed={displayedCreator?.id === c.id}>
+                      <tr key={c.id} data-active={displayedCreator?.id === c.id}>
+                        <td><button type="button" className="creator-row-name" aria-pressed={displayedCreator?.id === c.id} onClick={() => {setSelectedCreatorId(c.id); setDrawerClosed(false);}}>
                           <CreatorDirectoryAvatar creator={c} />
                           <span><b>{getCreatorName(c)}</b><small>{creatorHandle(c)}</small></span>
                         </button></td>
@@ -429,7 +442,8 @@ export function AdminClient() {
                 saving={savingKey === `creator-${displayedCreator.id}`} note={noteDrafts[displayedCreator.id] ?? displayedCreator.internal_notes ?? ""}
                 onNote={text => setNoteDrafts(current => ({...current, [displayedCreator.id]: text}))} onUpdate={patch => updateCreator(displayedCreator.id, patch)} />}
             </div>
-            <AdminPrivacyTools token={session.access_token} role={data.operator?.role || "operations"} form="creator" member={displayedCreator} rows={filteredCreators} tasks={data.tasks} operators={data.operators} logs={data.audit} onRefresh={refresh} onVerified={completeMfa} />
+            }
+            <AdminPrivacyTools token={session.access_token} role={data.operator?.role || "operations"} form={activeView === "creators" ? "creator" : "business"} member={activeView === "creators" ? displayedCreator : selectedBusiness} rows={activeView === "creators" ? filteredCreators : filteredBusinesses} tasks={data.tasks} operators={data.operators} logs={data.audit} onRefresh={refresh} onVerified={completeMfa} />
           </section>
         </main>
       </MemberAccessContext.Provider>
@@ -437,12 +451,12 @@ export function AdminClient() {
   }
 
   return (
-    <MemberAccessContext.Provider value={session.access_token}><main className="min-h-screen bg-[#f7f5f0] text-[#121212]">
+    <MemberAccessContext.Provider value={session.access_token}><main className="min-h-screen bg-[#f6f5f4] text-[#121212]">
       <section className="mx-auto w-full max-w-[1540px] px-8 py-8 max-[720px]:px-4">
-        <header className="flex items-start justify-between gap-6 border-b border-[#e8e3da] pb-7 max-[760px]:block">
+        <header className="flex items-start justify-between gap-6 border-b border-[#dedbd8] pb-7 max-[760px]:block">
           <div>
             <img alt="Nº5 CLUB" className="h-auto w-[180px]" src="/n5club-wordmark.png" />
-            <p className="mt-7 text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
+            <p className="mt-7 text-xs font-bold uppercase tracking-[0.22em] text-[#776b65]">
               Dashboard
             </p>
             <h1 className="mt-3 text-4xl font-semibold tracking-[-0.04em] max-[620px]:text-3xl">
@@ -452,17 +466,17 @@ export function AdminClient() {
           </div>
           <div className="flex gap-3 max-[760px]:mt-6">
             <a
-              className="inline-flex h-11 items-center border border-[#d8d2c7] px-5 text-sm font-semibold"
+              className="inline-flex h-11 items-center border border-[#d6d2cf] px-5 text-sm font-semibold"
               href="/sales"
             >
               Sales panel
             </a>
-            <button className="h-11 border border-[#d8d2c7] px-5 text-sm font-semibold" onClick={refresh}>
+            <button className="h-11 border border-[#d6d2cf] px-5 text-sm font-semibold" onClick={refresh}>
               Refresh
             </button>
             <button
-              className="h-11 bg-[#121212] px-5 text-sm font-semibold text-white"
-              onClick={() => setSession(null)}
+              className="h-11 bg-[#756963] px-5 text-sm font-semibold text-white"
+              onClick={async () => { await portal.clear(); setSession(null); }}
             >
               Sign out
             </button>
@@ -473,8 +487,8 @@ export function AdminClient() {
 
         <div className="mt-7 grid grid-cols-4 gap-3 max-[840px]:grid-cols-2 max-[520px]:grid-cols-1">
           {stats.map(([label, value]) => (
-            <div className="border border-[#e8e3da] bg-white p-5" key={label}>
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">{label}</p>
+            <div className="border border-[#dedbd8] bg-white p-5" key={label}>
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">{label}</p>
               <p className="mt-3 text-4xl font-semibold tracking-[-0.04em]">{value}</p>
             </div>
           ))}
@@ -504,7 +518,7 @@ export function AdminClient() {
             </button>
           </div>
           <button
-            className="h-11 border border-[#d8d2c7] bg-white px-5 text-sm font-semibold"
+            className="h-11 border border-[#d6d2cf] bg-white px-5 text-sm font-semibold"
             onClick={() => document.getElementById("member-privacy-tools")?.scrollIntoView({behavior:"smooth"})}
             type="button"
           >
@@ -512,9 +526,9 @@ export function AdminClient() {
           </button>
         </div>
 
-        <section className="mt-4 border border-[#e8e3da] bg-white p-4">
+        <section className="mt-4 border border-[#dedbd8] bg-white p-4">
           <div className="grid grid-cols-[minmax(260px,1fr)_200px_220px_220px] gap-3 max-[1100px]:grid-cols-2 max-[700px]:grid-cols-1">
-            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
               Search
               <input
                 className="field-control rounded-none bg-white"
@@ -524,7 +538,7 @@ export function AdminClient() {
                 value={query}
               />
             </label>
-            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
               Status
               <select
                 className="field-control rounded-none bg-white"
@@ -540,7 +554,7 @@ export function AdminClient() {
                 ))}
               </select>
             </label>
-            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
               Segment
               <select
                 className="field-control rounded-none bg-white"
@@ -555,7 +569,7 @@ export function AdminClient() {
                 ))}
               </select>
             </label>
-            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
               Sort
               <select
                 className="field-control rounded-none bg-white"
@@ -568,12 +582,14 @@ export function AdminClient() {
               </select>
             </label>
           </div>
-          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
             {activeCount} result{activeCount === 1 ? "" : "s"}
           </p>
         </section>
 
         <section className="mt-4">
+          {activeView === "creators" && <CreatorFilters profiles={data.creators} sensitive={data.operator?.role === "founder_admin"} filters={groups} onChange={setGroups} from={from} to={to} onFrom={setFrom} onTo={setTo} />}
+          {activeView === "creators" && selectedCreator && <button onClick={() => setSelectedCreatorId(null)}>Close creator profile</button>}
           <AdminPrivacyTools token={session.access_token} role={data.operator?.role || "operations"} form={activeView === "creators" ? "creator" : "business"} member={activeView === "creators" ? selectedCreator : selectedBusiness} rows={activeView === "creators" ? filteredCreators : filteredBusinesses} tasks={data.tasks} operators={data.operators} logs={data.audit} onRefresh={refresh} onVerified={completeMfa} />
           {activeView === "creators" ? (
             <CreatorWorkspace
@@ -677,6 +693,8 @@ function filterCreators(
       creator.internal_notes,
       ...(creator.creator_types ?? []),
       ...(creator.interests ?? []),
+      ...(creator.collaboration_types ?? []),
+      ...Object.values(creator.followers ?? {}),
       ...(creator.platforms ?? []),
       ...Object.values(creator.social_handles ?? {}),
     ]
@@ -837,12 +855,13 @@ function DesktopCreatorDetail({creator, note, onNote, onUpdate, saving, onClose}
           <details><summary>Socials &amp; insights</summary><CreatorSocials platforms={creator.platforms} handles={creator.social_handles} /><InsightRows creator={creator} /></details>
           <details><summary>Interests &amp; collaborations</summary><h3>Interests</h3><TagList values={creator.interests} /><h3>Collaboration preferences</h3><TagList values={creator.collaboration_types} /></details>
           <label className="creator-update">Application status<select disabled={saving} value={creator.status || "new"} onChange={e => onUpdate({status: e.target.value})}>
-            {statusOptions.map(item => <option key={item} value={item}>{creatorStatusTitles[item]}</option>)}
+            {creator.status && !creatorStatuses.some(status => status === creator.status) && <option value={creator.status} disabled>{creatorStatusTitles[creator.status] || creator.status}</option>}
+            {creatorStatuses.map(item => <option key={item} value={item}>{creatorStatusTitles[item]}</option>)}
           </select></label>
         </>}
         {tab === "Documents" && <>
           <h3>Uploaded files</h3>
-          {creator.profile_photo_path && <MemberFileButton memberId={creator.id} path={creator.profile_photo_path}>Profile photo</MemberFileButton>}
+          {creator.profile_photo_path && <MemberFileButton preview memberId={creator.id} path={creator.profile_photo_path}>Preview profile photo</MemberFileButton>}
           {getRateCardPath(creator) || getInsightFilePaths(creator).length ? <FileLinks creator={creator} /> : !creator.profile_photo_path && <p>No uploaded files.</p>}
           <h3>Indexed rates</h3><RateCardRows creator={creator} />
         </>}
@@ -887,7 +906,7 @@ function CreatorWorkspace({
             <button
               className={[
                 "border bg-white p-4 text-left transition",
-                isSelected ? "border-[#121212]" : "border-[#e8e3da] hover:border-[#b9a66d]",
+                isSelected ? "border-[#121212]" : "border-[#dedbd8] hover:border-[#776b65]",
               ].join(" ")}
               key={creator.id}
               onClick={() => onSelectCreator(creator.id)}
@@ -949,26 +968,26 @@ function CreatorDetail({
   const isSaving = savingKey === `creator-${creator.id}`;
 
   return (
-    <article className="border border-[#e8e3da] bg-white">
-      <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-6 border-b border-[#e8e3da] p-6 max-[760px]:grid-cols-1">
+    <article className="border border-[#dedbd8] bg-white">
+      <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-6 border-b border-[#dedbd8] p-6 max-[760px]:grid-cols-1">
         <div>
           {creator.profile_photo_url ? (
             <MemberFileButton memberId={creator.id} path={creator.profile_photo_path || ""}>
               <img
                 alt=""
-                className="aspect-square w-full border border-[#e8e3da] object-cover"
+                className="aspect-square w-full border border-[#dedbd8] object-cover"
                 src={creator.profile_photo_url}
               />
             </MemberFileButton>
           ) : (
-            <div className="grid aspect-square w-full place-items-center border border-[#e8e3da] bg-[#fbfaf7] text-sm font-bold text-[#6f6f6f]">
+            <div className="grid aspect-square w-full place-items-center border border-[#dedbd8] bg-[#faf9f8] text-sm font-bold text-[#6f6f6f]">
               NO PHOTO
             </div>
           )}
           <div className="mt-4">
             <Status label={creator.status || "new"} />
           </div>
-          <label className="mt-4 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+          <label className="mt-4 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
             Status
             <select
               className="field-control rounded-none bg-white"
@@ -976,7 +995,8 @@ function CreatorDetail({
               onChange={(event) => onUpdateCreator(creator.id, { status: event.target.value })}
               value={creator.status ?? "new"}
             >
-              {statusOptions.map((option) => (
+              {creator.status && !creatorStatuses.some(status => status === creator.status) && <option disabled value={creator.status}>{creatorStatusTitles[creator.status] || creator.status}</option>}
+              {creatorStatuses.map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
@@ -986,7 +1006,7 @@ function CreatorDetail({
         </div>
 
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#776b65]">
             Creator profile
           </p>
           <h2 className="mt-3 text-4xl font-semibold tracking-[-0.04em] max-[620px]:text-3xl">
@@ -1005,7 +1025,7 @@ function CreatorDetail({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-0 border-b border-[#e8e3da] max-[980px]:grid-cols-1">
+      <div className="grid grid-cols-3 gap-0 border-b border-[#dedbd8] max-[980px]:grid-cols-1">
         <DetailSection title="Socials">
           <CreatorSocials platforms={creator.platforms} handles={creator.social_handles} />
         </DetailSection>
@@ -1015,7 +1035,7 @@ function CreatorDetail({
         <DetailSection title="Files">
           <FileLinks creator={creator} />
           <div className="mt-5">
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
               Indexed rates
             </p>
             <RateCardRows creator={creator} />
@@ -1031,11 +1051,11 @@ function CreatorDetail({
           <TagList values={creator.collaboration_types} />
         </DetailSection>
       </div>
-      <div className="border-t border-[#e8e3da] p-6">
-        <label className="grid gap-3 text-xs font-bold uppercase tracking-[0.18em] text-[#8a8171]">
+      <div className="border-t border-[#dedbd8] p-6">
+        <label className="grid gap-3 text-xs font-bold uppercase tracking-[0.18em] text-[#716b67]">
           Internal notes
           <textarea
-            className="min-h-32 border border-[#d8d2c7] bg-white p-4 text-sm font-normal normal-case tracking-normal text-[#121212] outline-none"
+            className="min-h-32 border border-[#d6d2cf] bg-white p-4 text-sm font-normal normal-case tracking-normal text-[#121212] outline-none"
             onChange={(event) =>
               setNoteDrafts((current) => ({ ...current, [creator.id]: event.target.value }))
             }
@@ -1044,7 +1064,7 @@ function CreatorDetail({
           />
         </label>
         <button
-          className="mt-4 h-11 bg-[#121212] px-5 text-sm font-semibold text-white disabled:opacity-50"
+          className="mt-4 h-11 bg-[#756963] px-5 text-sm font-semibold text-white disabled:opacity-50"
           disabled={isSaving}
           onClick={() => onUpdateCreator(creator.id, { internal_notes: noteValue })}
           type="button"
@@ -1061,14 +1081,14 @@ function CreatorAvatar({ creator }: { creator: CreatorApplication }) {
     return (
       <img
         alt=""
-        className="h-16 w-16 shrink-0 border border-[#e8e3da] object-cover"
+        className="h-16 w-16 shrink-0 border border-[#dedbd8] object-cover"
         src={creator.profile_photo_url}
       />
     );
   }
 
   return (
-    <div className="grid h-16 w-16 shrink-0 place-items-center border border-[#e8e3da] bg-[#fbfaf7] text-xs font-bold text-[#6f6f6f]">
+    <div className="grid h-16 w-16 shrink-0 place-items-center border border-[#dedbd8] bg-[#faf9f8] text-xs font-bold text-[#6f6f6f]">
       NO
     </div>
   );
@@ -1076,8 +1096,8 @@ function CreatorAvatar({ creator }: { creator: CreatorApplication }) {
 
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border border-[#eee9df] bg-[#fbfaf7] p-2">
-      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#8a8171]">{label}</p>
+    <div className="border border-[#eee9df] bg-[#faf9f8] p-2">
+      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#716b67]">{label}</p>
       <p className="mt-1 truncate font-semibold">{value}</p>
     </div>
   );
@@ -1085,8 +1105,8 @@ function MiniMetric({ label, value }: { label: string; value: string }) {
 
 function DetailField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border border-[#eee9df] bg-[#fbfaf7] p-4">
-      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a8171]">{label}</p>
+    <div className="border border-[#eee9df] bg-[#faf9f8] p-4">
+      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#716b67]">{label}</p>
       <p className="mt-2 break-words font-semibold">{value}</p>
     </div>
   );
@@ -1094,8 +1114,8 @@ function DetailField({ label, value }: { label: string; value: string }) {
 
 function DetailSection({ children, title }: { children: ReactNode; title: string }) {
   return (
-    <section className="border-r border-[#e8e3da] p-6 last:border-r-0 max-[980px]:border-r-0 max-[980px]:border-b">
-      <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-[#8a8171]">{title}</h3>
+    <section className="border-r border-[#dedbd8] p-6 last:border-r-0 max-[980px]:border-r-0 max-[980px]:border-b">
+      <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-[#716b67]">{title}</h3>
       <div className="mt-4 text-sm leading-6">{children}</div>
     </section>
   );
@@ -1113,7 +1133,7 @@ function InsightRows({ creator }: { creator: CreatorApplication }) {
   return (
     <div className="grid gap-2">
       {rows.map(([label, value]) => (
-        <div className="flex justify-between gap-4 border-b border-[#eee9df] pb-2 last:border-b-0" key={label}>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 border-b border-[#dedbd8] pb-2 last:border-b-0" key={label}>
           <span className="text-[#6f6f6f]">{label}</span>
           <strong className="text-right">{value}</strong>
         </div>
@@ -1142,7 +1162,7 @@ function RateCardRows({ creator }: { creator: CreatorApplication }) {
       {rows.map(([label, value]) => (
         <div className="flex justify-between gap-4 border-b border-[#eee9df] pb-2 last:border-b-0" key={label}>
           <span className="text-[#6f6f6f]">{label}</span>
-          <strong className="text-right">
+          <strong className="min-w-0 whitespace-pre-wrap break-words text-right">
             {label === "Notes" || !currency ? value : `${currency} ${value}`}
           </strong>
         </div>
@@ -1157,7 +1177,7 @@ function TagList({ values }: { values: string[] | null }) {
   return (
     <div className="flex flex-wrap gap-2">
       {values.map((value) => (
-        <span className="rounded-full border border-[#d8d2c7] px-3 py-1 text-xs font-semibold" key={value}>
+        <span className="rounded-full border border-[#d6d2cf] px-3 py-1 text-xs font-semibold" key={value}>
           {value}
         </span>
       ))}
@@ -1199,7 +1219,7 @@ function BusinessWorkspace({
             <button
               className={[
                 "border bg-white p-4 text-left transition",
-                isSelected ? "border-[#121212]" : "border-[#e8e3da] hover:border-[#b9a66d]",
+                isSelected ? "border-[#121212]" : "border-[#dedbd8] hover:border-[#776b65]",
               ].join(" ")}
               key={business.id}
               onClick={() => onSelectBusiness(business.id)}
@@ -1258,11 +1278,11 @@ function BusinessDetail({
   const isSaving = savingKey === `business-${business.id}`;
 
   return (
-    <article className="border border-[#e8e3da] bg-white">
-      <div className="border-b border-[#e8e3da] p-6">
+    <article className="border border-[#dedbd8] bg-white">
+      <div className="border-b border-[#dedbd8] p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#776b65]">
               Business request
             </p>
             <h2 className="mt-3 text-4xl font-semibold tracking-[-0.04em] max-[620px]:text-3xl">
@@ -1272,7 +1292,7 @@ function BusinessDetail({
           </div>
           <div className="min-w-[190px]">
             <Status label={business.status || "new"} />
-            <label className="mt-4 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+            <label className="mt-4 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
               Status
               <select
                 className="field-control rounded-none bg-white"
@@ -1297,7 +1317,7 @@ function BusinessDetail({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-0 border-b border-[#e8e3da] max-[980px]:grid-cols-1">
+      <div className="grid grid-cols-3 gap-0 border-b border-[#dedbd8] max-[980px]:grid-cols-1">
         <DetailSection title="Category">
           <TagList values={business.category} />
         </DetailSection>
@@ -1313,11 +1333,11 @@ function BusinessDetail({
         <p className="whitespace-pre-wrap text-[#6f6f6f]">{business.notes || "-"}</p>
       </DetailSection>
 
-      <div className="border-t border-[#e8e3da] p-6">
-        <label className="grid gap-3 text-xs font-bold uppercase tracking-[0.18em] text-[#8a8171]">
+      <div className="border-t border-[#dedbd8] p-6">
+        <label className="grid gap-3 text-xs font-bold uppercase tracking-[0.18em] text-[#716b67]">
           Internal notes
           <textarea
-            className="min-h-32 border border-[#d8d2c7] bg-white p-4 text-sm font-normal normal-case tracking-normal text-[#121212] outline-none"
+            className="min-h-32 border border-[#d6d2cf] bg-white p-4 text-sm font-normal normal-case tracking-normal text-[#121212] outline-none"
             onChange={(event) =>
               setNoteDrafts((current) => ({ ...current, [business.id]: event.target.value }))
             }
@@ -1326,7 +1346,7 @@ function BusinessDetail({
           />
         </label>
         <button
-          className="mt-4 h-11 bg-[#121212] px-5 text-sm font-semibold text-white disabled:opacity-50"
+          className="mt-4 h-11 bg-[#756963] px-5 text-sm font-semibold text-white disabled:opacity-50"
           disabled={isSaving}
           onClick={() => onUpdateBusiness(business.id, { internal_notes: noteValue })}
           type="button"
@@ -1353,9 +1373,9 @@ function Status({ label }: { label: string }) {
 function getStatusClass(label: string) {
   const normalized = label.toLowerCase();
   if (normalized === "shortlisted") return "border-[#121212] bg-[#121212] text-white";
-  if (normalized === "contacted") return "border-[#b9a66d] bg-[#f7f0dc] text-[#5d4a17]";
-  if (normalized === "reviewed") return "border-[#d8d2c7] bg-[#fbfaf7] text-[#4b4335]";
-  return "border-[#d8d2c7] bg-white text-[#4b4335]";
+  if (normalized === "contacted") return "border-[#776b65] bg-[#f7f0dc] text-[#5d4a17]";
+  if (normalized === "reviewed") return "border-[#d6d2cf] bg-[#faf9f8] text-[#4b4335]";
+  return "border-[#d6d2cf] bg-white text-[#4b4335]";
 }
 
 function formatList(value: string[] | null) {
@@ -1391,7 +1411,7 @@ function parseAudienceNumber(value?: string) {
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat("en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
@@ -1475,7 +1495,7 @@ function FileLinks({ creator }: { creator: CreatorApplication }) {
   const rateCard = getRateCardPath(creator);
   if (!rateCard && insights.length === 0) return <>-</>;
   return <div className="grid gap-2">
-    {rateCard && <MemberFileButton memberId={creator.id} path={rateCard}>Rate card</MemberFileButton>}
-    {insights.map((path,index) => <MemberFileButton key={path} memberId={creator.id} path={path}>Insight {index+1}</MemberFileButton>)}
+    {rateCard && <MemberFileButton preview memberId={creator.id} path={rateCard}>Preview rate card</MemberFileButton>}
+    {insights.map((path,index) => <MemberFileButton preview key={path} memberId={creator.id} path={path}>Preview insight {index+1}</MemberFileButton>)}
   </div>;
 }

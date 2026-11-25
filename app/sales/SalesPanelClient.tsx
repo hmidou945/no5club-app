@@ -3,6 +3,7 @@
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { MfaPanel, type PortalSession } from "../components/MfaPanel";
+import { usePortalSession } from "../components/usePortalSession";
 import { useDesktopViewport } from "../components/useDesktopViewport";
 import "./leads.css";
 
@@ -249,11 +250,12 @@ export function SalesPanelClient() {
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const portal = usePortalSession("sales", completeMfa);
   const [session, setSession] = useState<Session | null>(null);
   const [mfaPending,setMfaPending] = useState(false);
   const [profile, setProfile] = useState<SalesProfile | null>(null);
   const [data, setData] = useState<SalesData>(emptyData);
-  const [activeSection, setActiveSection] = useState<ActiveSection>("dashboard");
+  const [activeSection, setActiveSection] = useState<ActiveSection>("leads");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const desktop = useDesktopViewport();
   const desktopLeads = desktop && activeSection === "leads";
@@ -280,7 +282,7 @@ export function SalesPanelClient() {
   const canSeeTeam = Boolean(profile && profile.role !== "sales_representative");
 
   const selectedLead = useMemo(
-    () => data.leads.find((lead) => lead.id === selectedLeadId) ?? data.leads[0] ?? null,
+    () => data.leads.find((lead) => lead.id === selectedLeadId) ?? null,
     [data.leads, selectedLeadId],
   );
 
@@ -364,6 +366,7 @@ export function SalesPanelClient() {
       }
 
       const nextSession = await signIn(email, password);
+      setPassword("");
       if(nextSession.user.factors?.some(factor=>factor.status==="verified")){
         setSession(nextSession);setMfaPending(true);setLoadState("idle");return;
       }
@@ -371,8 +374,9 @@ export function SalesPanelClient() {
       const nextData = await loadSalesData(nextSession.access_token);
       setSession(nextSession);
       setProfile(nextProfile);
+      await portal.save(nextSession);
       setData(nextData);
-      setSelectedLeadId(nextData.leads[0]?.id ?? null);
+      setSelectedLeadId(null);
       setLoadState("idle");
     } catch (loginError) {
       console.error(loginError);
@@ -394,7 +398,7 @@ export function SalesPanelClient() {
       ]);
       setProfile(nextProfile);
       setData(nextData);
-      setSelectedLeadId((current) => current ?? nextData.leads[0]?.id ?? null);
+
     } catch (refreshError) {
       console.error(refreshError);
       setError("Impossible de charger les donnees Sales. Verifie les tables et les permissions Supabase.");
@@ -624,18 +628,28 @@ export function SalesPanelClient() {
   }
 
   async function completeMfa(nextSession:PortalSession){
-    try{const nextProfile=await bindCurrentSalesProfile(nextSession.access_token);const nextData=await loadSalesData(nextSession.access_token);setSession(nextSession);setProfile(nextProfile);setData(nextData);setSelectedLeadId(nextData.leads[0]?.id??null);setMfaPending(false);setLoadState("idle");}
+    try {
+      const nextProfile = await bindCurrentSalesProfile(nextSession.access_token);
+      const nextData = await loadSalesData(nextSession.access_token);
+      await portal.save(nextSession);
+      setSession(nextSession);
+      setProfile(nextProfile);
+      setData(nextData);
+      setSelectedLeadId(null);
+      setMfaPending(false);
+      setLoadState("idle");
+    }
     catch(failure){setError(failure instanceof Error?failure.message:"Could not verify sign-in.");}
   }
   if(session&&mfaPending)return <main className="privacy-page"><h1>Verify sales login</h1><MfaPanel accessToken={session.access_token} onVerified={completeMfa} required/><button type="button" onClick={()=>{setSession(null);setMfaPending(false);}}>Cancel</button>{error&&<p role="alert">{error}</p>}</main>;
 
   if (!session || !profile) {
     return (
-      <main className="min-h-screen bg-white text-[#121212]">
+      <main className="panel-login min-h-screen text-[#282522]">
         <section className="mx-auto grid min-h-screen w-full max-w-[1180px] grid-cols-[0.85fr_1fr] items-center gap-16 px-8 py-10 max-[860px]:grid-cols-1 max-[620px]:px-5">
           <div>
             <img alt="Nº5 CLUB" className="h-auto w-[260px] max-w-full" src="/n5club-wordmark.png" />
-            <p className="mt-14 text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
+            <p className="mt-14 text-xs font-bold uppercase tracking-[0.22em] text-[#776b65]">
               Sales panel
             </p>
             <h1 className="mt-5 max-w-[600px] text-6xl font-semibold leading-[0.95] tracking-[-0.05em] max-[620px]:text-4xl">
@@ -646,8 +660,8 @@ export function SalesPanelClient() {
             </p>
           </div>
 
-          <form className="border border-[#e8e3da] bg-[#fbfaf7] p-8 max-[620px]:p-5" onSubmit={handleLogin}>
-            <div className="grid grid-cols-2 border border-[#d8d2c7] bg-white p-1">
+          <form className="border border-[#dedbd8] bg-[#faf9f8] p-8 max-[620px]:p-5" onSubmit={handleLogin}>
+            <div className="grid grid-cols-2 border border-[#d6d2cf] bg-white p-1">
               <button
                 className={authMode === "login" ? "auth-tab active" : "auth-tab"}
                 onClick={() => {
@@ -683,6 +697,8 @@ export function SalesPanelClient() {
                 className="field-control rounded-none bg-white"
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="sales@n5club.ae"
+                name="email"
+                autoComplete="username"
                 type="email"
                 value={email}
               />
@@ -693,14 +709,17 @@ export function SalesPanelClient() {
                 className="field-control rounded-none bg-white"
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Password"
+                name="password"
+                autoComplete={authMode === "signup" ? "new-password" : "current-password"}
                 type="password"
                 value={password}
               />
             </label>
+            {authMode === "login" && <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={portal.remember} onChange={event => portal.setRemember(event.target.checked)} /> Remember me</label>}
             {notice && <p className="mt-4 text-sm font-semibold text-[#3f7a4e]">{notice}</p>}
             {error && <p className="mt-4 text-sm font-semibold text-[#9b372b]">{error}</p>}
             <button
-              className="mt-7 h-14 w-full rounded-none bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.16em] text-white disabled:opacity-60"
+              className="mt-7 h-14 w-full rounded-none bg-[#756963] px-5 text-sm font-bold uppercase tracking-[0.16em] text-white disabled:opacity-60"
               disabled={loadState === "loading"}
               type="submit"
             >
@@ -717,10 +736,7 @@ export function SalesPanelClient() {
   }
 
   const matchingLeads = filteredLeads.filter(lead => matchesLeadGroup(lead, leadGroup));
-  const displayedLead = desktopLeads
-    ? selectedLeadId && (matchingLeads.find(lead => lead.id === selectedLeadId) ?? matchingLeads[0])
-    : selectedLead;
-  const detailLead = displayedLead || null;
+  const detailLead = selectedLead;
   const detailProps = {
     activities: data.activities.filter(activity => activity.lead_id === detailLead?.id),
     assignmentHistory: data.assignmentHistory.filter(entry => entry.lead_id === detailLead?.id),
@@ -730,7 +746,7 @@ export function SalesPanelClient() {
   };
 
   return (
-    <main className={desktop ? "leads-shell" : "min-h-screen bg-[#f7f5f0] text-[#121212]"} data-sales-section={activeSection}>
+    <main className={desktop ? "leads-shell" : "min-h-screen bg-[#f6f5f4] text-[#121212]"} data-sales-section={activeSection}>
       {desktop && <aside className="leads-rail">
         <div className="leads-brand"><img alt="Nº5 CLUB" src="/n5club-wordmark.png" /><span>Sales Panel</span></div>
         <nav aria-label="Sales sections">
@@ -743,15 +759,15 @@ export function SalesPanelClient() {
           <a href="/admin">Forms admin</a>
           <button type="button" onClick={refresh} disabled={saving === "refresh"}>Refresh</button>
           <div className="leads-account"><span>{profile.initials || makeInitials(profile.full_name)}</span><div><strong>{profile.full_name}</strong><small>{roleLabels[profile.role]}</small></div></div>
-          <button type="button" onClick={() => { setSession(null); setProfile(null); setData(emptyData); }}>Sign out</button>
+          <button type="button" onClick={async () => { await portal.clear(); setSession(null); setProfile(null); setData(emptyData); }}>Sign out</button>
         </div>
       </aside>}
       <section className="mx-auto w-full max-w-[1580px] px-8 py-8 max-[760px]:px-4">
         {desktop && !desktopLeads && <header className="leads-heading sales-section-heading"><h1>{sectionTitles[activeSection]}</h1></header>}
-        {!desktop && <><header className="flex items-start justify-between gap-6 border-b border-[#e8e3da] pb-7 max-[800px]:block">
+        {!desktop && <><header className="flex items-start justify-between gap-6 border-b border-[#dedbd8] pb-7 max-[800px]:block">
           <div>
             <img alt="Nº5 CLUB" className="h-auto w-[178px]" src="/n5club-wordmark.png" />
-            <p className="mt-7 text-xs font-bold uppercase tracking-[0.22em] text-[#b9a66d]">
+            <p className="mt-7 text-xs font-bold uppercase tracking-[0.22em] text-[#776b65]">
               Sales panel
             </p>
             <h1 className="mt-3 text-4xl font-semibold tracking-[-0.04em] max-[620px]:text-3xl">
@@ -763,7 +779,7 @@ export function SalesPanelClient() {
           </div>
           <div className="flex flex-wrap gap-3 max-[800px]:mt-6">
             <button
-              className="h-11 border border-[#d8d2c7] bg-white px-5 text-sm font-semibold disabled:opacity-50"
+              className="h-11 border border-[#d6d2cf] bg-white px-5 text-sm font-semibold disabled:opacity-50"
               disabled={saving === "refresh"}
               onClick={refresh}
               type="button"
@@ -771,14 +787,15 @@ export function SalesPanelClient() {
               Refresh
             </button>
             <a
-              className="inline-flex h-11 items-center border border-[#d8d2c7] bg-white px-5 text-sm font-semibold"
+              className="inline-flex h-11 items-center border border-[#d6d2cf] bg-white px-5 text-sm font-semibold"
               href="/admin"
             >
               Forms admin
             </a>
             <button
-              className="h-11 bg-[#121212] px-5 text-sm font-semibold text-white"
-              onClick={() => {
+              className="h-11 bg-[#756963] px-5 text-sm font-semibold text-white"
+              onClick={async () => {
+                await portal.clear();
                 setSession(null);
                 setProfile(null);
                 setData(emptyData);
@@ -865,7 +882,7 @@ export function SalesPanelClient() {
               />}
             </div>
 
-            {desktopLeads ? detailLead && <DesktopLeadDetail key={detailLead.id} {...detailProps} lead={detailLead} onClose={() => setSelectedLeadId(null)} /> : <LeadDetail {...detailProps} />}
+            {detailLead && (desktopLeads ? <DesktopLeadDetail key={detailLead.id} {...detailProps} lead={detailLead} onClose={() => setSelectedLeadId(null)} /> : <div><button onClick={() => setSelectedLeadId(null)}>Close lead details</button><LeadDetail {...detailProps} /></div>)}
           </section>
         )}
 
@@ -931,13 +948,13 @@ function DashboardView({
               const lead = data.leads.find((item) => item.id === reminder.lead_id);
               return (
                 <button
-                  className="grid gap-1 border border-[#e8e3da] bg-white p-4 text-left"
+                  className="grid gap-1 border border-[#dedbd8] bg-white p-4 text-left"
                   key={reminder.id}
                   onClick={() => lead && onSelectLead(lead.id)}
                   type="button"
                 >
                   <span className="text-sm font-bold">{lead?.business_name ?? "Unknown lead"}</span>
-                  <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+                  <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
                     {isOverdue(reminder.due_at) ? "Overdue" : isSameDay(reminder.due_at, new Date()) ? "Due today" : "Upcoming"} · {formatDate(reminder.due_at)}
                   </span>
                   {reminder.note && <span className="text-sm text-[#6f6f6f]">{reminder.note}</span>}
@@ -954,13 +971,13 @@ function DashboardView({
           <div className="grid gap-3">
             {dashboard.upcomingMeetings.slice(0, 8).map((lead) => (
               <button
-                className="grid gap-1 border border-[#e8e3da] bg-white p-4 text-left"
+                className="grid gap-1 border border-[#dedbd8] bg-white p-4 text-left"
                 key={lead.id}
                 onClick={() => onSelectLead(lead.id)}
                 type="button"
               >
                 <span className="text-sm font-bold">{lead.business_name}</span>
-                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
                   {formatDateTime(lead.meeting_at)} · {lead.location || "No location"}
                 </span>
                 {lead.meeting_details && <span className="text-sm text-[#6f6f6f]">{lead.meeting_details}</span>}
@@ -974,7 +991,7 @@ function DashboardView({
       <div className="grid grid-cols-[0.9fr_1.1fr] gap-5 max-[1050px]:grid-cols-1">
         <Panel title="Personal pipeline">
           <PipelineGrid leads={dashboard.personalLeads} />
-          <p className="mt-4 text-xs uppercase tracking-[0.12em] text-[#8a8171]">
+          <p className="mt-4 text-xs uppercase tracking-[0.12em] text-[#716b67]">
             Owner: {profile.initials || makeInitials(profile.full_name)}
           </p>
         </Panel>
@@ -983,13 +1000,13 @@ function DashboardView({
           <div className="grid gap-3">
             {dashboard.currentClients.slice(0, 8).map((lead) => (
               <button
-                className="grid gap-1 border border-[#e8e3da] bg-white p-4 text-left"
+                className="grid gap-1 border border-[#dedbd8] bg-white p-4 text-left"
                 key={lead.id}
                 onClick={() => onSelectLead(lead.id)}
                 type="button"
               >
                 <span className="text-sm font-bold">{lead.business_name}</span>
-                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
                   {lead.status} · {lead.location || "No location"} · {ownerName(lead.assigned_to, data.profiles)}
                 </span>
               </button>
@@ -1007,13 +1024,13 @@ function DashboardView({
               const employee = data.profiles.find((item) => item.id === activity.employee_id);
               return (
                 <button
-                  className="grid gap-1 border border-[#e8e3da] bg-white p-4 text-left"
+                  className="grid gap-1 border border-[#dedbd8] bg-white p-4 text-left"
                   key={activity.id}
                   onClick={() => lead && onSelectLead(lead.id)}
                   type="button"
                 >
                   <span className="text-sm font-bold">{activity.activity_type} · {lead?.business_name ?? "Unknown lead"}</span>
-                  <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+                  <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
                     {formatDateTime(activity.created_at)} · {employee?.initials ?? "Team"} · Outcome: {activity.outcome}
                   </span>
                   {activity.note && <span className="text-sm text-[#6f6f6f]">{activity.note}</span>}
@@ -1066,9 +1083,9 @@ function LeadFilters({
   const [expanded, setExpanded] = useState(false);
   const extraFilterCount = Number(priorityFilter !== "all") + Number(followUpFilter !== "all") + Number(Boolean(locationFilter));
   return (
-    <section className={compact ? "leads-filters" : "border border-[#e8e3da] bg-white p-4"} data-expanded={expanded}>
+    <section className={compact ? "leads-filters" : "border border-[#dedbd8] bg-white p-4"} data-expanded={expanded}>
       <div className="grid grid-cols-2 gap-3 max-[700px]:grid-cols-1">
-        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
           Search
           <input
             className="field-control rounded-none bg-white"
@@ -1078,21 +1095,21 @@ function LeadFilters({
             value={query}
           />
         </label>
-        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
           Category
           <select className="field-control rounded-none bg-white" onChange={(event) => setCategoryFilter(event.target.value)} value={categoryFilter}>
             <option value="all">All categories</option>
             {leadCategories.map((item) => <option key={item}>{item}</option>)}
           </select>
         </label>
-        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
           Status
           <select className="field-control rounded-none bg-white" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
             <option value="all">All statuses</option>
             {leadStatuses.map((item) => <option key={item}>{item}</option>)}
           </select>
         </label>
-        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
           Owner
           <select className="field-control rounded-none bg-white" onChange={(event) => setOwnerFilter(event.target.value)} value={ownerFilter}>
             <option value="all">All owners</option>
@@ -1100,14 +1117,14 @@ function LeadFilters({
             {profiles.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}
           </select>
         </label>
-        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
           Priority
           <select className="field-control rounded-none bg-white" onChange={(event) => setPriorityFilter(event.target.value)} value={priorityFilter}>
             <option value="all">All priorities</option>
             {leadPriorities.map((item) => <option key={item}>{item}</option>)}
           </select>
         </label>
-        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+        <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
           Follow-up
           <select className="field-control rounded-none bg-white" onChange={(event) => setFollowUpFilter(event.target.value)} value={followUpFilter}>
             <option value="all">All follow-ups</option>
@@ -1115,7 +1132,7 @@ function LeadFilters({
             <option value="none">No follow-up</option>
           </select>
         </label>
-        <label className="col-span-2 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171] max-[700px]:col-span-1">
+        <label className="col-span-2 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67] max-[700px]:col-span-1">
           Location
           <input
             className="field-control rounded-none bg-white"
@@ -1142,7 +1159,7 @@ function CreateLeadForm({
   saving: boolean;
 }) {
   return (
-    <form className="border border-[#e8e3da] bg-white p-4" onSubmit={onSubmit}>
+    <form className="border border-[#dedbd8] bg-white p-4" onSubmit={onSubmit}>
       <h2 className="text-lg font-semibold tracking-[-0.03em]">Add prospect</h2>
       <div className="mt-4 grid grid-cols-2 gap-3 max-[700px]:grid-cols-1">
         <TextField label="Business name" required value={draft.business_name} onChange={(value) => onChange({ ...draft, business_name: value })} />
@@ -1156,7 +1173,7 @@ function CreateLeadForm({
         <TextField label="Contact role" value={draft.contact_role} onChange={(value) => onChange({ ...draft, contact_role: value })} />
       </div>
       <button
-        className="sales-lead-submit mt-4 h-11 w-full bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
+        className="sales-lead-submit mt-4 h-11 w-full bg-[#756963] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
         disabled={saving || !draft.business_name.trim()}
         type="submit"
       >
@@ -1204,7 +1221,7 @@ function DesktopLeadTable({leads, profiles, selectedId, onSelect}: {
     <thead><tr>{["Business name", "Category", "Contact", "Status", "Next follow-up", "Sales person"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
     <tbody>{leads.map(lead => {
       const owner = profiles.find(item => item.id === lead.assigned_to);
-      return <tr key={lead.id} className={selectedId === lead.id ? "is-selected" : undefined} onClick={() => onSelect(lead.id)}>
+      return <tr key={lead.id} className={selectedId === lead.id ? "is-selected" : undefined}>
         <th scope="row"><button type="button" aria-pressed={selectedId === lead.id} onClick={event => {event.stopPropagation();onSelect(lead.id);}}>{lead.business_name}</button></th>
         <td><span className="leads-category">{lead.category}</span></td><td>{lead.contact_name || "—"}</td>
         <td><LeadStatusBadge status={lead.status}/></td><td>{lead.next_follow_up_at ? formatDate(lead.next_follow_up_at) : "—"}</td>
@@ -1245,7 +1262,9 @@ function DesktopLeadDetail(props: Parameters<typeof LeadDetail>[0] & {lead: Sale
     {(tab === "Activity" || tab === "Notes") && <div className="leads-detail-body">
       {logAction ? <ActivityLogger key={logAction} canEdit={canEdit} lead={lead} onLogActivity={props.onLogActivity} saving={saving === `activity-${lead.id}`} initialAction={logAction} />
         : <button type="button" disabled={!canEdit} className="leads-primary" onClick={() => setLogAction(tab === "Notes" ? "Add Note" : "Log Call")}>{tab === "Notes" ? "Add note" : "Log activity"}</button>}
-      {(tab === "Notes" ? notes : activities).map(activity => <ActivityCard key={activity.id} activity={activity} profiles={profiles}/>)}
+      <h3 className="mt-4 font-semibold">Notes</h3>
+      {notes.map(activity => <ActivityCard key={activity.id} activity={activity} profiles={profiles}/>)}
+      {tab === "Activity" && activities.filter(activity => !activity.note?.trim()).map(activity => <ActivityCard key={activity.id} activity={activity} profiles={profiles}/>)}
       {!(tab === "Notes" ? notes : activities).length && <EmptyState text={tab === "Notes" ? "No notes yet." : "No activity yet."}/>}
     </div>}
   </aside>;
@@ -1263,18 +1282,18 @@ function LeadList({
   selectedLeadId: string | null;
 }) {
   return (
-    <section className="border border-[#e8e3da] bg-white">
-      <div className="flex items-center justify-between border-b border-[#e8e3da] p-4">
+    <section className="border border-[#dedbd8] bg-white">
+      <div className="flex items-center justify-between border-b border-[#dedbd8] p-4">
         <h2 className="text-lg font-semibold tracking-[-0.03em]">Leads & Prospects</h2>
-        <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">{leads.length} records</span>
+        <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">{leads.length} records</span>
       </div>
       <div className="max-h-[720px] overflow-auto">
         {leads.map((lead) => {
           const owner = profiles.find((item) => item.id === lead.assigned_to);
           return (
             <button
-              className={`grid w-full gap-2 border-b border-[#e8e3da] p-4 text-left hover:bg-[#fbfaf7] ${
-                selectedLeadId === lead.id ? "bg-[#fbfaf7]" : "bg-white"
+              className={`grid w-full gap-2 border-b border-[#dedbd8] p-4 text-left hover:bg-[#faf9f8] ${
+                selectedLeadId === lead.id ? "bg-[#faf9f8]" : "bg-white"
               }`}
               key={lead.id}
               onClick={() => onSelect(lead.id)}
@@ -1284,7 +1303,7 @@ function LeadList({
                 <span className="text-base font-bold">{lead.business_name}</span>
                 <span className={priorityClass(lead.priority)}>{lead.priority}</span>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-[#8a8171]">
+              <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-[#716b67]">
                 <span>{lead.category}</span>
                 <span>·</span>
                 <span>{lead.status}</span>
@@ -1297,7 +1316,7 @@ function LeadList({
               </div>
               <div className="flex items-center justify-between gap-3">
                 <OwnerBadge owner={owner} />
-                <span className="text-xs text-[#8a8171]">
+                <span className="text-xs text-[#716b67]">
                   Follow-up: {lead.next_follow_up_at ? formatDate(lead.next_follow_up_at) : "None"}
                 </span>
               </div>
@@ -1374,7 +1393,7 @@ function LeadDetail({
 
   if (!lead) {
     return (
-      <section className="border border-[#e8e3da] bg-white p-6">
+      <section className="border border-[#dedbd8] bg-white p-6">
         <EmptyState text="Select or create a lead." />
       </section>
     );
@@ -1387,10 +1406,10 @@ function LeadDetail({
 
   return (
     <section className="grid gap-5">
-      <div className="border border-[#e8e3da] bg-white p-5">
+      <div className="border border-[#dedbd8] bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b9a66d]">Lead detail</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#776b65]">Lead detail</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em]">{lead.business_name}</h2>
             <p className="mt-2 text-sm text-[#6f6f6f]">
               {lead.category} · {lead.location || "No location"} · {lead.status}
@@ -1399,13 +1418,13 @@ function LeadDetail({
           <div className="grid justify-items-end gap-2 text-right">
             <OwnerBadge owner={owner} />
             {lead.protected_at && (
-              <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+              <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
                 Protected since {formatDate(lead.protected_at)}
               </span>
             )}
             {!lead.assigned_to && (
               <button
-                className="h-10 bg-[#121212] px-4 text-sm font-bold text-white disabled:opacity-50"
+                className="h-10 bg-[#756963] px-4 text-sm font-bold text-white disabled:opacity-50"
                 disabled={saving === `claim-${lead.id}`}
                 onClick={() => onClaim(lead.id)}
                 type="button"
@@ -1417,8 +1436,8 @@ function LeadDetail({
         </div>
 
         {canReassign && (
-          <div className="mt-5 grid grid-cols-[1fr_1fr_auto] gap-3 border-t border-[#e8e3da] pt-5 max-[780px]:grid-cols-1">
-            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+          <div className="mt-5 grid grid-cols-[1fr_1fr_auto] gap-3 border-t border-[#dedbd8] pt-5 max-[780px]:grid-cols-1">
+            <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
               Reassign owner
               <select className="field-control rounded-none bg-white" onChange={(event) => setReassignTo(event.target.value)} value={reassignTo}>
                 <option value="">Unassigned</option>
@@ -1427,7 +1446,7 @@ function LeadDetail({
             </label>
             <TextField label="Reason" value={reassignReason} onChange={setReassignReason} />
             <button
-              className="self-end h-[46px] bg-[#121212] px-5 text-sm font-bold text-white disabled:opacity-50"
+              className="self-end h-[46px] bg-[#756963] px-5 text-sm font-bold text-white disabled:opacity-50"
               disabled={!reassignTo || reassignTo === lead.assigned_to || saving === `reassign-${lead.id}`}
               onClick={() => onReassign(lead.id, reassignTo, reassignReason)}
               type="button"
@@ -1438,7 +1457,7 @@ function LeadDetail({
         )}
       </div>
 
-      <form className="border border-[#e8e3da] bg-white p-5" onSubmit={saveLead}>
+      <form className="border border-[#dedbd8] bg-white p-5" onSubmit={saveLead}>
         <h3 className="text-lg font-semibold tracking-[-0.03em]">Business information</h3>
         <fieldset className="mt-4 grid grid-cols-2 gap-3 max-[780px]:grid-cols-1" disabled={!canEdit}>
           <TextField label="Business name" required value={draft.business_name} onChange={(value) => setDraft({ ...draft, business_name: value })} />
@@ -1455,14 +1474,14 @@ function LeadDetail({
           <TextField label="Meeting details" value={draft.meeting_details} onChange={(value) => setDraft({ ...draft, meeting_details: value })} />
         </fieldset>
         <button
-          className="sales-lead-submit mt-4 h-11 bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
+          className="sales-lead-submit mt-4 h-11 bg-[#756963] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
           disabled={!canEdit || saving === `lead-${lead.id}`}
           type="submit"
         >
           Save lead
         </button>
         {!canEdit && (
-          <p className="mt-3 text-sm text-[#8a8171]">
+          <p className="mt-3 text-sm text-[#716b67]">
             Only the assigned owner, Founder/Admin or approved Sales Manager can edit this lead.
           </p>
         )}
@@ -1488,18 +1507,18 @@ function LeadDetail({
         <Panel title="Reminders & Assignment History">
           <div className="grid gap-3">
             {reminders.slice(0, 4).map((reminder) => (
-              <div className="border border-[#e8e3da] bg-white p-4" key={reminder.id}>
+              <div className="border border-[#dedbd8] bg-white p-4" key={reminder.id}>
                 <p className="text-sm font-bold">{reminder.status === "open" ? "Open reminder" : reminder.status}</p>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
                   Due {formatDate(reminder.due_at)}
                 </p>
                 {reminder.note && <p className="mt-2 text-sm text-[#6f6f6f]">{reminder.note}</p>}
               </div>
             ))}
             {assignmentHistory.slice(0, 5).map((entry) => (
-              <div className="border border-[#e8e3da] bg-[#fbfaf7] p-4" key={entry.id}>
+              <div className="border border-[#dedbd8] bg-[#faf9f8] p-4" key={entry.id}>
                 <p className="text-sm font-bold">Owner change</p>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
                   {ownerName(entry.old_owner, profiles)} → {ownerName(entry.new_owner, profiles)} · {formatDateTime(entry.changed_at)}
                 </p>
                 {entry.reason && <p className="mt-2 text-sm text-[#6f6f6f]">{entry.reason}</p>}
@@ -1555,8 +1574,13 @@ function ActivityLogger({
     if (saved) setNote("");
   }
 
+  if (initialAction === "Add Note") return <form onSubmit={submit} className="grid gap-2">
+    <label className="grid gap-2">Note<textarea required value={note} onChange={event => setNote(event.target.value)} rows={3} /></label>
+    <button type="submit" className="leads-primary" disabled={!canEdit || saving || !note.trim()}>{saving ? "Saving…" : "Save note"}</button>
+  </form>;
+
   return (
-    <form className="border border-[#e8e3da] bg-white p-5" onSubmit={submit}>
+    <form className="border border-[#dedbd8] bg-white p-5" onSubmit={submit}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold tracking-[-0.03em]">Log Activity</h3>
@@ -1567,7 +1591,7 @@ function ActivityLogger({
         <div className="flex max-w-[520px] flex-wrap justify-end gap-2">
           {quickActivityActions.map((action) => (
             <button
-              className="h-10 border border-[#d8d2c7] px-3 text-xs font-bold uppercase tracking-[0.1em] disabled:opacity-50"
+              className="h-10 border border-[#d6d2cf] px-3 text-xs font-bold uppercase tracking-[0.1em] disabled:opacity-50"
               disabled={!canEdit || saving}
               key={action.label}
               onClick={() => {
@@ -1606,10 +1630,10 @@ function ActivityLogger({
         ) : (
           <TextField label="Follow-up status" value={followUpStatus} onChange={setFollowUpStatus} />
         )}
-        <label className="col-span-2 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171] max-[780px]:col-span-1">
+        <label className="col-span-2 grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67] max-[780px]:col-span-1">
           Notes
           <textarea
-            className="min-h-[110px] border border-[#d8d2c7] bg-white p-3 text-sm outline-none focus:border-[#b9a66d]"
+            className="min-h-[110px] border border-[#d6d2cf] bg-white p-3 text-sm outline-none focus:border-[#776b65]"
             onChange={(event) => setNote(event.target.value)}
             placeholder="Spoke with the manager. They are interested in learning more..."
             value={note}
@@ -1617,7 +1641,7 @@ function ActivityLogger({
         </label>
       </fieldset>
       <button
-        className="mt-4 h-11 bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
+        className="mt-4 h-11 bg-[#756963] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
         disabled={!canEdit || saving}
         type="submit"
       >
@@ -1718,7 +1742,7 @@ function AdminSalesView({
 
   if (!canSeeTeam) {
     return (
-      <section className="mt-6 border border-[#e8e3da] bg-white p-6">
+      <section className="mt-6 border border-[#dedbd8] bg-white p-6">
         <EmptyState text="Admin Panel is available to Founders/Admins and Sales Managers." />
       </section>
     );
@@ -1729,11 +1753,11 @@ function AdminSalesView({
       <div className="grid grid-cols-[1fr_1fr] gap-5 max-[1100px]:grid-cols-1">
         <Panel title="Employee accounts">
           {canManageUsers ? (
-            <form className="grid gap-3 border border-[#e8e3da] bg-[#fbfaf7] p-4" onSubmit={onCreateEmployee}>
+            <form className="grid gap-3 border border-[#dedbd8] bg-[#faf9f8] p-4" onSubmit={onCreateEmployee}>
               <div className="grid grid-cols-2 gap-3 max-[760px]:grid-cols-1">
                 <TextField label="Full name" name="full_name" required />
                 <TextField label="Email" name="email" required type="email" />
-                <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+                <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
                   Role
                   <select className="field-control rounded-none bg-white" name="role">
                     {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -1745,7 +1769,7 @@ function AdminSalesView({
                 </label>
               </div>
               <button
-                className="h-11 bg-[#121212] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
+                className="h-11 bg-[#756963] px-5 text-sm font-bold uppercase tracking-[0.14em] text-white disabled:opacity-50"
                 disabled={saving === "employee"}
                 type="submit"
               >
@@ -1783,10 +1807,10 @@ function AdminSalesView({
         <Panel title="Duplicate checks">
           <div className="grid gap-3">
             {duplicates.map((warning) => (
-              <div className="border border-[#e8e3da] bg-[#fbfaf7] p-4" key={warning.key}>
+              <div className="border border-[#dedbd8] bg-[#faf9f8] p-4" key={warning.key}>
                 <p className="text-sm font-bold">{warning.label}</p>
                 <p className="mt-1 text-sm text-[#6f6f6f]">{warning.value}</p>
-                <p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+                <p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
                   {warning.leads.map((lead) => lead.business_name).join(" · ")}
                 </p>
               </div>
@@ -1798,9 +1822,9 @@ function AdminSalesView({
         <Panel title="Audit log">
           <div className="grid gap-3">
             {audit.slice(0, 12).map((entry) => (
-              <div className="border border-[#e8e3da] bg-white p-4" key={entry.id}>
+              <div className="border border-[#dedbd8] bg-white p-4" key={entry.id}>
                 <p className="text-sm font-bold">{entry.action}</p>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
                   {entry.entity_type} · {formatDateTime(entry.created_at)} · {ownerName(entry.actor_id, profiles)}
                 </p>
               </div>
@@ -1842,11 +1866,11 @@ function EmployeeAccountRow({
 
   if (!canManageUsers) {
     return (
-      <div className="grid grid-cols-[auto_1fr] items-center gap-3 border border-[#e8e3da] bg-white p-4 max-[680px]:grid-cols-1">
+      <div className="grid grid-cols-[auto_1fr] items-center gap-3 border border-[#dedbd8] bg-white p-4 max-[680px]:grid-cols-1">
         <InitialsBadge initials={employee.initials || makeInitials(employee.full_name)} />
         <div>
           <p className="font-bold">{employee.full_name}</p>
-          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
             {employee.email} · {roleLabels[employee.role]} · {employee.active ? "Active" : "Inactive"}
           </p>
           {employee.can_reassign_leads && <p className="mt-1 text-xs text-[#6f6f6f]">Reassignment rights enabled</p>}
@@ -1856,18 +1880,18 @@ function EmployeeAccountRow({
   }
 
   return (
-    <div className="grid grid-cols-[auto_1fr_auto] gap-3 border border-[#e8e3da] bg-white p-4 max-[900px]:grid-cols-1">
+    <div className="grid grid-cols-[auto_1fr_auto] gap-3 border border-[#dedbd8] bg-white p-4 max-[900px]:grid-cols-1">
       <InitialsBadge initials={employee.initials || makeInitials(employee.full_name)} />
       <div className="grid gap-3">
         <div>
           <p className="font-bold">{employee.email}</p>
-          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
             {employee.active ? "Active" : "Inactive"} · Identity email is kept read-only
           </p>
         </div>
         <div className="grid grid-cols-[1fr_0.9fr] gap-3 max-[720px]:grid-cols-1">
           <TextField label="Full name" value={fullName} onChange={setFullName} />
-          <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+          <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
             Role
             <select className="field-control rounded-none bg-white" onChange={(event) => setRole(event.target.value as SalesRole)} value={role}>
               {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -1886,7 +1910,7 @@ function EmployeeAccountRow({
       </div>
       <div className="flex flex-col gap-2 max-[900px]:flex-row max-[900px]:flex-wrap">
         <button
-          className="h-9 bg-[#121212] px-3 text-xs font-bold text-white disabled:opacity-50"
+          className="h-9 bg-[#756963] px-3 text-xs font-bold text-white disabled:opacity-50"
           disabled={!hasProfileChanges || !normalizedName || saving}
           onClick={() => onUpdateEmployee(employee.id, {
             can_reassign_leads: canReassignLeads,
@@ -1899,7 +1923,7 @@ function EmployeeAccountRow({
           Save profile
         </button>
         <button
-          className="h-9 border border-[#d8d2c7] px-3 text-xs font-bold disabled:opacity-50"
+          className="h-9 border border-[#d6d2cf] px-3 text-xs font-bold disabled:opacity-50"
           disabled={saving}
           onClick={() => onUpdateEmployee(employee.id, { active: !employee.active })}
           type="button"
@@ -1932,27 +1956,27 @@ function ReminderCard({
 }) {
   const [date, setDate] = useState("");
   return (
-    <div className="border border-[#e8e3da] bg-white p-4">
+    <div className="border border-[#dedbd8] bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <button className="text-left" onClick={() => lead && onSelectLead(lead.id)} type="button">
           <p className="text-sm font-bold">{lead?.business_name ?? "Unknown lead"}</p>
-          <p className={`mt-1 text-xs font-semibold uppercase tracking-[0.12em] ${isOverdue(reminder.due_at) ? "text-[#9b372b]" : "text-[#8a8171]"}`}>
+          <p className={`mt-1 text-xs font-semibold uppercase tracking-[0.12em] ${isOverdue(reminder.due_at) ? "text-[#9b372b]" : "text-[#716b67]"}`}>
             Due {formatDate(reminder.due_at)} · {ownerName(reminder.assigned_to, profiles)}
           </p>
           {reminder.note && <p className="mt-2 text-sm text-[#6f6f6f]">{reminder.note}</p>}
         </button>
         <div className="flex flex-wrap gap-2">
-          <button className="h-9 bg-[#121212] px-3 text-xs font-bold text-white disabled:opacity-50" disabled={saving} onClick={() => onComplete(reminder.id)} type="button">
+          <button className="h-9 bg-[#756963] px-3 text-xs font-bold text-white disabled:opacity-50" disabled={saving} onClick={() => onComplete(reminder.id)} type="button">
             Complete
           </button>
-          <button className="h-9 border border-[#d8d2c7] px-3 text-xs font-bold disabled:opacity-50" disabled={saving} onClick={() => onCancel(reminder.id)} type="button">
+          <button className="h-9 border border-[#d6d2cf] px-3 text-xs font-bold disabled:opacity-50" disabled={saving} onClick={() => onCancel(reminder.id)} type="button">
             Cancel
           </button>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
         <input className="field-control rounded-none bg-white" onChange={(event) => setDate(event.target.value)} type="date" value={date} />
-        <button className="h-[46px] border border-[#d8d2c7] px-3 text-xs font-bold disabled:opacity-50" disabled={!date || saving} onClick={() => onReschedule(reminder.id, date)} type="button">
+        <button className="h-[46px] border border-[#d6d2cf] px-3 text-xs font-bold disabled:opacity-50" disabled={!date || saving} onClick={() => onReschedule(reminder.id, date)} type="button">
           Reschedule
         </button>
       </div>
@@ -1971,12 +1995,12 @@ function ActivityCard({
 }) {
   const employee = profiles.find((item) => item.id === activity.employee_id);
   return (
-    <div className="border border-[#e8e3da] bg-white p-4">
+    <div className="border border-[#dedbd8] bg-white p-4">
       <p className="text-sm font-bold">
         {activity.activity_type}
         {lead ? ` · ${lead.business_name}` : ""}
       </p>
-      <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#8a8171]">
+      <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#716b67]">
         {formatDateTime(activity.created_at)} · Outcome: {activity.outcome} · Added by {employee?.initials ?? "Team"}
       </p>
       {activity.next_follow_up_at && (
@@ -1994,8 +2018,8 @@ function PipelineGrid({ leads }: { leads: SalesLead[] }) {
   return (
     <div className="grid grid-cols-2 gap-2 max-[620px]:grid-cols-1">
       {rows.map(([status, count]) => (
-        <div className="border border-[#e8e3da] bg-white p-3" key={status}>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">{status}</p>
+        <div className="border border-[#dedbd8] bg-white p-3" key={status}>
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">{status}</p>
           <p className="mt-2 text-2xl font-semibold">{count}</p>
         </div>
       ))}
@@ -2005,7 +2029,7 @@ function PipelineGrid({ leads }: { leads: SalesLead[] }) {
 
 function ReportBlock({ empty, rows, title }: { empty?: string; rows: [string, number][]; title: string }) {
   return (
-    <div className="border border-[#e8e3da] bg-white p-4">
+    <div className="border border-[#dedbd8] bg-white p-4">
       <h3 className="text-sm font-bold">{title}</h3>
       <div className="mt-3 grid gap-2">
         {rows.map(([label, count]) => (
@@ -2014,7 +2038,7 @@ function ReportBlock({ empty, rows, title }: { empty?: string; rows: [string, nu
             <strong>{count}</strong>
           </div>
         ))}
-        {rows.length === 0 && <p className="text-sm text-[#8a8171]">{empty ?? "No data yet."}</p>}
+        {rows.length === 0 && <p className="text-sm text-[#716b67]">{empty ?? "No data yet."}</p>}
       </div>
     </div>
   );
@@ -2022,8 +2046,8 @@ function ReportBlock({ empty, rows, title }: { empty?: string; rows: [string, nu
 
 function StatCard({ label, tone = "default", value }: { label: string; tone?: "default" | "red"; value: number | string }) {
   return (
-    <div className="sales-stat border border-[#e8e3da] bg-white p-5">
-      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">{label}</p>
+    <div className="sales-stat border border-[#dedbd8] bg-white p-5">
+      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">{label}</p>
       <p className={`mt-3 text-4xl font-semibold tracking-[-0.04em] ${tone === "red" ? "text-[#9b372b]" : ""}`}>
         {value}
       </p>
@@ -2033,7 +2057,7 @@ function StatCard({ label, tone = "default", value }: { label: string; tone?: "d
 
 function Panel({ children, title }: { children: ReactNode; title: string }) {
   return (
-    <section className="sales-panel-card border border-[#e8e3da] bg-[#fbfaf7] p-5">
+    <section className="sales-panel-card border border-[#dedbd8] bg-[#faf9f8] p-5">
       <h2 className="mb-4 text-xl font-semibold tracking-[-0.03em]">{title}</h2>
       {children}
     </section>
@@ -2042,7 +2066,7 @@ function Panel({ children, title }: { children: ReactNode; title: string }) {
 
 function EmptyState({ text }: { text: string }) {
   return (
-    <div className="sales-empty border border-dashed border-[#d8d2c7] bg-white p-5 text-sm text-[#6f6f6f]">
+    <div className="sales-empty border border-dashed border-[#d6d2cf] bg-white p-5 text-sm text-[#6f6f6f]">
       {text}
     </div>
   );
@@ -2064,7 +2088,7 @@ function TextField({
   value?: string;
 }) {
   return (
-    <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+    <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
       {label}
       <input
         className="field-control rounded-none bg-white"
@@ -2092,7 +2116,7 @@ function SelectField<T extends readonly string[]>({
   value: string;
 }) {
   return (
-    <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">
+    <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">
       {label}
       <select className="field-control rounded-none bg-white" onChange={(event) => onChange(event.target.value)} value={value}>
         {options.map((option) => (
@@ -2107,7 +2131,7 @@ function SelectField<T extends readonly string[]>({
 
 function OwnerBadge({ owner }: { owner?: SalesProfile }) {
   if (!owner) {
-    return <span className="inline-flex h-8 items-center border border-[#d8d2c7] px-3 text-xs font-bold uppercase tracking-[0.12em] text-[#8a8171]">Unassigned</span>;
+    return <span className="inline-flex h-8 items-center border border-[#d6d2cf] px-3 text-xs font-bold uppercase tracking-[0.12em] text-[#716b67]">Unassigned</span>;
   }
   return (
     <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#121212]">
@@ -2455,8 +2479,8 @@ function makeInitials(value: string) {
 function priorityClass(priority: LeadPriority) {
   const base = "inline-flex h-7 items-center border px-2 text-xs font-bold uppercase tracking-[0.12em]";
   if (priority === "Urgent") return `${base} border-[#9b372b] text-[#9b372b]`;
-  if (priority === "High") return `${base} border-[#b9a66d] text-[#8a6f22]`;
-  return `${base} border-[#d8d2c7] text-[#8a8171]`;
+  if (priority === "High") return `${base} border-[#776b65] text-[#8a6f22]`;
+  return `${base} border-[#d6d2cf] text-[#716b67]`;
 }
 
 function nullIfBlank(value: string) {

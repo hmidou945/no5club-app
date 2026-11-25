@@ -2127,3 +2127,25 @@ a:focus-visible {
 .member-tools .audit-list p { border-bottom: 1px solid var(--line); padding: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
 .member-dialog { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(0,0,0,.4); padding: 20px; }
 .member-dialog > section { width: min(600px,100%); max-height: 90svh; overflow: auto; background: #fff; border-radius: 6px; padding: 24px; }
+.panel-login { background: #f6f5f3; }
+.panel-login form { background: white; border: 1px solid #dcd8d4; border-radius: 24px; }
+.panel-login form > div:first-child, .panel-login .auth-tab, .panel-login .field-control { border-radius: 12px; }
+.panel-login .auth-tab.active, .panel-login button[type="submit"] { background: #756963; border-radius: 12px; color: white; }
+.panel-login section > div > p:first-of-type { color: #756963; }
+.member-file-preview { display: block; width: 100%; max-height: 320px; object-fit: contain; margin-block: 8px; border-radius: 10px; }
+:is(.creator-directory, [data-sales-section]) :is(form, article, .member-tools, .member-dialog, .sales-panel-card, .sales-stat, section.border, button.border, div.border) { border-radius: 14px; }
+:is(.creator-directory, [data-sales-section]) :is(.field-control, select, textarea, input:not([type="checkbox"]), .member-tools button) { border-radius: 9px; border-color: #d6d2cf; }
+:is(.creator-directory, [data-sales-section]) input[type="checkbox"] { accent-color: #756963; }
+:is(.creator-directory, [data-sales-section]) :is(button[type="submit"], .sales-lead-submit, .creator-save) { background: #756963; color: white; border-radius: 12px; }
+.leads-detail form :is(button, .field-control) { border-radius: 12px; font-size: 12px; }
+.creator-directory .member-tools { background: #faf9f8; border: 1px solid #dedbd8; padding: 18px; margin-block: 18px; }
+.panel-login { display: grid; place-items: center; min-height: 100svh; padding: 24px 16px; background: radial-gradient(ellipse at 25% 12%, #f7f4f1, transparent 60%), #ebe7e4; }
+.panel-login > section { display: block; min-height: auto; width: min(100%, 460px); padding: clamp(22px, 4vw, 36px); background: #faf8f6; border: 1px solid #fff; border-radius: 22px; box-shadow: 0 14px 40px #433b351a; }
+.panel-login > section > div { text-align: center; }
+.panel-login > section > div > img { width: 154px; margin: 0 auto; }
+.panel-login > section > div > p:first-of-type { margin: 5px 0 24px; color: #4f4844; }
+.panel-login > section > div > h1, .panel-login > section > div > p:last-child { display: none; }
+.panel-login > section > form { padding: 0; border: 0; background: transparent; }
+.panel-login form h2 { font: 500 27px/1.2 Georgia, serif; }
+.panel-login form .field-control { min-height: 42px; background: #fffdfb; }
+.panel-login form button[type="submit"] { height: 44px; }

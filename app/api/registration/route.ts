@@ -244,6 +244,7 @@ export async function POST(request: Request) {
     if (existing.length) return json({ ok: true });
     if (form === "creator") {
       const photo = data.get("profilePhoto");
+      payload.status = "accepted";
       if (!(photo instanceof File))
         throw new ApiError(400, "Please upload a profile photo.");
       const insights = data.getAll("insightFiles");

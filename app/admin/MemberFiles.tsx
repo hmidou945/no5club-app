@@ -7,17 +7,19 @@ export function MemberFileButton({
   memberId,
   path,
   children,
+  preview = false,
 }: {
   memberId: string;
   path: string;
   children: ReactNode;
+  preview?: boolean;
 }) {
   const token = useContext(MemberAccessContext);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [link, setLink] = useState("");
   async function open() {
-    const popup = window.open("about:blank", "_blank");
+    const popup = preview ? null : window.open("about:blank", "_blank");
     if (popup) popup.opener = null;
     setBusy(true);
     setError("");
@@ -52,14 +54,15 @@ export function MemberFileButton({
       >
         {children}
       </button>
+      {link && preview && (/\.(png|jpg|jpeg|webp)$/i.test(path) ? <img className="member-file-preview" alt="Document preview" src={link} /> : /\.pdf$/i.test(path) ? <iframe className="member-file-preview" sandbox="" title="Document preview" src={link} /> : null)}
       {link && (
         <a
           className="ml-2 underline"
-          href={link}
+          href={preview ? link + (link.includes("?") ? "&" : "?") + "download=" + encodeURIComponent(path.split("/").pop() || "document") : link}
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open file
+          {preview ? "Download" : "Open file"}
         </a>
       )}
       {error && (

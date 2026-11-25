@@ -8,6 +8,9 @@ const factorId = "33333333-3333-4333-8333-333333333333";
 const reviewToken = "a".repeat(43);
 const { createHash } = require("node:crypto");
 const state = {
+  sales_profiles: [{id: userId, auth_user_id: userId, email: "founder@example.test", full_name: "Demo Owner", initials: "DO", role: "founder_admin", active: true, can_reassign_leads: true}],
+  sales_leads: [{id: "44444444-4444-4444-8444-444444444444", business_name: "Studio Demo", category: "Wellness", contact_name: "Demo Contact", priority: "Medium", status: "New", location: "Dubai", assigned_to: userId, created_at: "2026-11-20T09:00:00Z", updated_at: "2026-11-20T09:00:00Z"}],
+  sales_activities: [], sales_reminders: [], sales_assignment_history: [], sales_audit_log: [],
   creator_applications: [
     {
       id: creatorId,
@@ -146,12 +149,13 @@ const server = http.createServer(async (req, res) => {
     return user ? send(user) : send({ error: "Invalid token" }, 401);
   if (url.pathname === "/auth/v1/token") {
     const access_token =
-      body.email === "operations@example.test"
+      body.email === "operations@example.test" || body.refresh_token === "operations-fixture-refresh"
         ? "operations-token"
         : "founder-token";
     return send({
       access_token,
-      user: { id: userId, email: body.email, factors: [] },
+      refresh_token: access_token === "operations-token" ? "operations-fixture-refresh" : "founder-fixture-refresh",
+      user: { id: userId, email: access_token === "operations-token" ? "operations@example.test" : "founder@example.test", factors: [] },
     });
   }
   if (url.pathname === "/auth/v1/signup") return send({ id: randomUUID() });
@@ -180,6 +184,21 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/rest/v1/rpc/member_allow_registration")
     return send(true);
   if (url.pathname === "/rest/v1/rpc/member_orphan_uploads") return send([]);
+  if (url.pathname === "/rest/v1/rpc/sales_bind_current_profile")
+    return user?.email === "founder@example.test" ? send(state.sales_profiles[0]) : send({error: "No sales profile"}, 403);
+  if (url.pathname === "/rest/v1/rpc/sales_log_activity") {
+    const lead = state.sales_leads.find(row => row.id === body.p_lead_id);
+    if (!lead || lead.assigned_to !== user?.id) return send({error: "Access denied"}, 403);
+    const activity = {id: randomUUID(), lead_id: lead.id, employee_id: user.id, activity_type: body.p_activity_type,
+      outcome: body.p_outcome, note: body.p_note, follow_up_status: body.p_follow_up_status,
+      next_follow_up_at: body.p_next_follow_up_at, created_at: new Date().toISOString()};
+    state.sales_activities.unshift(activity);
+    if (activity.next_follow_up_at) {
+      lead.next_follow_up_at = activity.next_follow_up_at;
+      state.sales_reminders.unshift({id: randomUUID(), lead_id: lead.id, assigned_to: user.id, due_at: activity.next_follow_up_at, source_activity_id: activity.id, status: "open", created_at: activity.created_at});
+    }
+    return send(activity);
+  }
   if (url.pathname === "/rest/v1/rpc/member_apply_privacy_choice") {
     const found = state.member_privacy_tokens.find(
       (item) => item.token_hash === body.p_hash && !item.used_at,
