@@ -1,5 +1,9 @@
 # N5 CLUB — connexion Claude Desktop (Windows et macOS)
 
+**Version 1.2 du 21 décembre 2026** · [Installation, diagnostic et validation](V12.md).
+Le connecteur expose 13 outils Sales et 12 outils supplémentaires avec la clé fondateur.
+Les sections suivantes décrivent les versions précédentes.
+
 La recherche Creator reservee aux fondateurs est decrite dans
 `CREATOR-UPDATE.txt`. Le connecteur Sales standard conserve onze outils.
 Une installation fondateur avec sa cle Creator dediee en propose treize.

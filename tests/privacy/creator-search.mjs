@@ -13,6 +13,7 @@ try {
   await db.exec(`create role anon;create role authenticated;create role service_role;
     create schema auth;create schema claude_private;
     create table auth.users(id uuid,email text);
+    create table sales_leads(id uuid primary key,business_name text); insert into sales_leads values('${id}','Fixture');
     create table sales_profiles(id uuid,auth_user_id uuid,email text,role text,active boolean);
     create table member_operators(email text,auth_user_id uuid,role text,active boolean);
     create table claude_private.connections(id uuid primary key,token_hash text,sales_profile_id uuid,enabled boolean,expires_at timestamptz);
@@ -20,7 +21,7 @@ try {
       nationality text,location text,date_of_birth date,followers jsonb,social_handles jsonb,insights jsonb,
       interests text[],languages text[],creator_types text[],collaboration_types text[],profile_photo_path text,rate_card_path text,
       advertiser_permit_number text, advertiser_permit_expiry date,consent_privacy boolean,registration_state text,privacy_policy_version text,
-      email text,phone text,internal_notes text);
+      email text,phone text,consent_contact boolean,internal_notes text);
     insert into auth.users values('${id}','fixture@example.invalid');
     insert into sales_profiles values('${id}','${id}','fixture@example.invalid','founder_admin',true);
     insert into member_operators values('fixture@example.invalid',null,'founder_admin',true);
@@ -50,9 +51,36 @@ try {
     assert.deepEqual(await call('get_creator',{creator_id:id}),[]);
     await db.exec('rollback');
   }
-  assert.deepEqual(await call('get_creator',{creator_id:id}),rows);
+  assert.deepEqual(await call('get_creator',{creator_id:id}),[{...rows[0],collaboration_history:[]}]);
   const logs=await db.query('select filters,result_count,called_at from claude_private.creator_search_log');
   assert.equal(logs.rows.length,5);assert.deepEqual(logs.rows[0].filters,filters);assert.equal(logs.rows[0].result_count,1);
+  const client_id=id,cycle_start='2026-12-01';
+  await call('update_client_brief',{client_id,cycle_start,categories:['Beauty'],influencers:1});
+  assert.equal((await call('match_creators',{client_id,number_needed:5}))[0].creator_id,id);
+  await call('update_visit',{client_id,cycle_start,creator_id:id,status:'confirmed',visit_at:'2026-12-14T10:00:00Z'});
+  assert.equal((await call('list_visits',{client_id})).length,1);
+  assert.deepEqual(await call('match_creators',{client_id,number_needed:5}),[]);
+  const msg={client_id,creator_ids:[id],template:'invitation'};
+  await assert.rejects(call('prepare_messages',msg));
+  await db.exec("update creator_applications set consent_contact=true,phone='+971000000000'");
+  const {batch_id}=await call('prepare_messages',msg);
+  await assert.rejects(call('send_approved_messages',{batch_id}));
+  const job=async(op,args={})=>(await db.query('select public.n5_message_job($1,$2) r',[op,JSON.stringify({batch_id,reviewer:id,...args})])).rows[0].r;
+  await assert.rejects(job('claim'));
+  assert.equal((await job('review')).length,1);
+  await job('approve');
+  const [delivery]=await job('claim');
+  assert(delivery.phone);
+  assert.deepEqual(await job('claim'),[]);
+  await job('finish',{id:delivery.id,status:'accepted',provider_id:'synthetic'});
+  for(const status of ['delivered','read','sent','replied'])await job('event',{provider_id:'synthetic',status});
+  assert.equal((await call('message_status',{batch_id}))[0].status,'replied');
+  assert(!JSON.stringify(await call('message_status',{batch_id})).includes('971000'));
+  const second=await call('prepare_messages',msg);
+  await job('approve',second);
+  await db.exec('update creator_applications set consent_contact=false');
+  assert.deepEqual(await job('claim',second),[]);
+  console.log('PASS: consent recheck, approval, single claim, status ordering, no phone returned.');
   await assert.rejects(call('search_creators',{},sales));
   await db.exec("update member_operators set role='operations'");
   await assert.rejects(call('get_creator',{creator_id:id}));

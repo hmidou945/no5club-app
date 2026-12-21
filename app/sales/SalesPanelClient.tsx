@@ -40,6 +40,10 @@ type SalesLead = {
   phone: string | null;
   contact_name: string | null;
   contact_role: string | null;
+  instagram_handle?: string | null;
+  source?: string | null;
+  package_interest?: string | null;
+  deal_value?: string | null;
   assigned_to: string | null;
   protected_at: string | null;
   next_follow_up_at: string | null;
@@ -122,6 +126,7 @@ const leadCategories = [
   "Dining & Hospitality",
   "Beach Clubs",
   "Current Clients / Existing Accounts",
+  "Other",
 ] as const;
 
 const leadStatuses = [
@@ -136,6 +141,10 @@ const leadStatuses = [
   "Won",
   "Lost",
   "Not Interested",
+  "Replied",
+  "Call booked",
+  "Interested",
+  "Do not contact",
 ] as const;
 
 const leadPriorities = ["Low", "Medium", "High", "Urgent"] as const;
@@ -1240,6 +1249,8 @@ function DesktopLeadDetail(props: Parameters<typeof LeadDetail>[0] & {lead: Sale
   const record = [
     ["people", "Contact person", lead.contact_name], ["phone", "Phone", lead.phone], ["email", "Email", lead.email],
     ["tag", "Category", lead.category], ["globe", "Website", lead.website], ["people", "Sales person", ownerName(lead.assigned_to, profiles)],
+    ["globe", "Instagram", lead.instagram_handle ?? null], ["tag", "Source", lead.source ?? null],
+    ["tag", "Package", lead.package_interest ?? null], ["tag", "Deal value", lead.deal_value ?? null],
     ["calendar", "Next follow-up", lead.next_follow_up_at && formatDateTime(lead.next_follow_up_at)],
   ];
   return <aside className="leads-detail" aria-label="Selected lead">
@@ -2211,6 +2222,7 @@ function filterLeads(
         lead.phone,
         lead.contact_name,
         lead.contact_role,
+        lead.instagram_handle,
       ].some((value) => `${value ?? ""}`.toLowerCase().includes(needle));
     })
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());

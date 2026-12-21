@@ -37,10 +37,10 @@ export function memberFiles(member: MemberRecord) {
   ];
 }
 
-export async function signedFile(path: string) {
+export async function signedFile(path: string, expiresIn = 300) {
   const response = await supabase(
     `/storage/v1/object/sign/creator-uploads/${path.split("/").map(encodeURIComponent).join("/")}`,
-    { method: "POST", body: JSON.stringify({ expiresIn: 300 }) },
+    { method: "POST", body: JSON.stringify({ expiresIn }) },
     undefined,
     true,
   );

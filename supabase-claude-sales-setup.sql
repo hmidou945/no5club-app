@@ -42,10 +42,71 @@ alter table claude_private.drafts drop constraint if exists drafts_status_check;
 alter table claude_private.drafts add constraint drafts_status_check check(status in ('draft','sent','deleted'));
 revoke all on all tables in schema claude_private from public, anon, authenticated;
 
+-- v1.2 keeps existing CRM labels and adds stages that have no equivalent.
+alter table public.sales_leads
+  add column if not exists instagram_handle text,
+  add column if not exists package_interest text,
+  add column if not exists deal_value text,
+  add column if not exists source text;
+alter table public.sales_leads drop constraint if exists sales_leads_status_check,
+  add constraint sales_leads_status_check check(status in ('New','Not Contacted','Contacted','Follow-up Needed',
+  'Meeting Scheduled','Meeting Completed','Proposal Sent','Negotiation','Won','Lost','Not Interested','Do not contact','Replied','Call booked','Interested'));
+alter table public.sales_leads drop constraint if exists sales_leads_category_check,
+  add constraint sales_leads_category_check check(category in ('Clinics & Aesthetics','Beauty','Wellness & Spa',
+  'Pilates, Yoga & Fitness','Dining & Hospitality','Beach Clubs','Current Clients / Existing Accounts','Other'));
+alter table public.sales_activities add column if not exists reported_type text;
+
+create or replace function claude_private.label(v text) returns text language sql immutable as $$
+  select case lower(trim(v)) when 'clinic' then 'Clinics & Aesthetics' when 'salon' then 'Beauty'
+  when 'wellness' then 'Wellness & Spa' when 'pilates' then 'Pilates, Yoga & Fitness' when 'other' then 'Other'
+  when 'a' then 'High' when 'b' then 'Medium' when 'c' then 'Low'
+  when 'not interested' then 'Not Interested' when 'do not contact' then 'Do not contact'
+  when 'proposal sent' then 'Proposal Sent' when 'call booked' then 'Call booked' else trim(v) end
+$$;
+create or replace function claude_private.phone(v text) returns text language sql immutable as $$
+  select nullif(regexp_replace(regexp_replace(v,'[^0-9]','','g'),'^(00971|971|0)',''),'')
+$$;
+create table if not exists claude_private.changes(
+  seq bigint generated always as identity primary key, lead_id uuid not null,
+  changed_at timestamptz default clock_timestamp(), actor_id uuid, requested_by text,
+  event text, old_value jsonb, new_value jsonb
+);
+create index if not exists claude_changes_since on claude_private.changes(changed_at,seq);
+revoke all on claude_private.changes from public,anon,authenticated;
+create or replace function claude_private.track_change() returns trigger language plpgsql security definer
+set search_path=pg_catalog,claude_private as $$
+declare prev jsonb:=to_jsonb(old); curr jsonb:=to_jsonb(new); human uuid:=public.sales_current_profile_id();
+begin
+  if tg_table_name='sales_activities' then human:=coalesce(human,new.employee_id); end if;
+  insert into changes(lead_id,actor_id,requested_by,event,old_value,new_value)
+  values(coalesce(curr->>'lead_id',curr->>'id')::uuid,human,
+    (select full_name from public.sales_profiles where id=human),tg_table_name||'.'||tg_op,
+    (select jsonb_object_agg(key,value) from jsonb_each(prev) where value is distinct from curr->key),
+    (select jsonb_object_agg(key,value) from jsonb_each(curr) where value is distinct from prev->key));
+  return new;
+end $$;
+create or replace trigger claude_changes after insert or update on public.sales_leads
+for each row execute function claude_private.track_change();
+create or replace trigger claude_changes after insert or update on public.sales_activities
+for each row execute function claude_private.track_change();
+create or replace trigger claude_changes after insert or update on claude_private.lead_notes
+for each row execute function claude_private.track_change();
+create or replace trigger claude_changes after insert or update on public.sales_reminders
+for each row execute function claude_private.track_change();
+
+create or replace view claude_private.leads as
+select l.*,l.id lead_id,l.business_name venue_name,l.contact_role role,l.location area,
+  p.full_name owner,u.full_name updated_by_name,l.next_follow_up_at next_follow_up_date,
+  case l.priority when 'High' then 'A' when 'Medium' then 'B' when 'Low' then 'C' else l.priority end priority_code,
+  n.next_step,coalesce(n.do_not_contact,false) or l.status='Do not contact' do_not_contact
+from public.sales_leads l left join public.sales_profiles p on p.id=l.assigned_to
+left join public.sales_profiles u on u.id=l.updated_by left join claude_private.lead_notes n on n.lead_id=l.id;
+revoke all on claude_private.leads from public,anon,authenticated;
+
 -- Only the website's server role can call this broker. Never grant it to clients.
 create or replace function public.claude_sales_call(p_token_hash text, p_tool text, p_args jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer
-set search_path = pg_catalog, public, claude_private
+set search_path = pg_catalog, claude_private, public set timezone = 'Asia/Dubai'
 as $$
 declare
   connection claude_private.connections;
@@ -54,25 +115,30 @@ declare
   v_lead_id uuid;
   result jsonb;
   allowed text[];
+  owner_id uuid; venue text; kind text; item jsonb; outcome jsonb; duplicate_id text;
+  editable text[]:=array['status','priority','owner','next_follow_up_date','notes','email','phone','instagram_handle','package_interest','deal_value'];
   previous_claims text := current_setting('request.jwt.claims', true);
   previous_sub text := current_setting('request.jwt.claim.sub', true);
 begin
   select * into connection from claude_private.connections c
-    where c.token_hash = p_token_hash and c.enabled and c.expires_at > now();
+    where c.token_hash = p_token_hash and c.enabled;
+  if connection.expires_at<=now() then raise exception 'Connection expired' using errcode='42501'; end if;
   if connection.id is null then raise exception 'Claude access denied' using errcode = '42501'; end if;
   select * into actor from public.sales_profiles where id = connection.sales_profile_id and active;
   if actor.id is null or actor.auth_user_id is null then
     raise exception 'Active, linked Sales account required' using errcode = '42501';
   end if;
-  if jsonb_typeof(p_args) <> 'object' or octet_length(p_args::text) > 24000 then
+  if jsonb_typeof(p_args) is distinct from 'object' or octet_length(p_args::text) > (case when p_tool='add_leads_bulk' then 600000 else 24000 end) then
     raise exception 'Invalid arguments' using errcode = '22023';
   end if;
   allowed := case p_tool
-    when 'search_leads' then array['text','status','category','priority','due_before','limit']
+    when 'search_leads' then array['text','status','category','priority','due_before','limit','owner','area']
     when 'get_lead' then array['lead_id']
-    when 'update_lead' then array['lead_id','status','priority','next_date','next_step','lost_reason','notes','email']
-    when 'add_lead' then array['business_name','category','location','website','email','phone','contact_name']
-    when 'log_activity' then array['lead_id','notes']
+    when 'update_lead' then editable || array['lead_id','status','priority','next_date','next_step','lost_reason','notes','email']
+    when 'list_changes' then array['since','owner','offset']
+    when 'add_leads_bulk' then array['leads']
+    when 'add_lead' then editable || array['venue_name','area','role','source'] || array['business_name','category','location','website','email','phone','contact_name']
+    when 'log_activity' then array['lead_id','notes','date','type','text','by']
     when 'create_draft' then array['lead_id','channel','subject','body','to_email']
     when 'update_draft' then array['draft_id','subject','body','to_email']
     when 'delete_draft' then array['draft_id']
@@ -99,89 +165,129 @@ begin
 
   if p_tool = 'search_leads' then
     select coalesce(jsonb_agg(to_jsonb(q)), '[]') into result from (
-      select l.id,l.business_name,l.category,l.status,l.priority,l.location,l.website,
-        l.email,l.phone,l.contact_name,l.assigned_to,l.next_follow_up_at,
-        n.next_step,coalesce(n.do_not_contact,false) as do_not_contact
-      from public.sales_leads l left join claude_private.lead_notes n on n.lead_id=l.id
+      select l.* from claude_private.leads l
       where (actor.role='founder_admin' or l.assigned_to=actor.id)
-        and (not p_args ? 'text' or l.business_name ilike '%' || (p_args->>'text') || '%')
-        and (not p_args ? 'status' or l.status=p_args->>'status')
-        and (not p_args ? 'category' or l.category=p_args->>'category')
-        and (not p_args ? 'priority' or l.priority=p_args->>'priority')
-        and (not p_args ? 'due_before' or l.next_follow_up_at <= (p_args->>'due_before')::timestamptz)
+        and (not p_args ? 'text' or concat_ws(' ',l.business_name,l.contact_name) ilike '%' || (p_args->>'text') || '%')
+        and (not p_args ? 'status' or exists(select from jsonb_array_elements_text(jsonb_build_array() || (p_args->'status')) s where lower(s)=lower(l.status)))
+        and (not p_args ? 'area' or exists(select from jsonb_array_elements_text(jsonb_build_array() || (p_args->'area')) s where lower(s)=lower(l.location)))
+        and (not p_args ? 'owner' or lower(l.owner)=lower(p_args->>'owner'))
+        and (not p_args ? 'category' or l.category=label(p_args->>'category'))
+        and (not p_args ? 'priority' or l.priority=label(p_args->>'priority'))
+        and (not p_args ? 'due_before' or l.next_follow_up_at::date <= (p_args->>'due_before')::date)
       order by l.created_at desc,l.id limit least(100,greatest(1,coalesce((p_args->>'limit')::int,25)))
     ) q;
+  elsif p_tool='list_changes' then
+    if nullif(p_args->>'since','') is null then raise invalid_parameter_value; end if;
+    with visible as (select * from claude_private.leads l where (actor.role='founder_admin' or l.assigned_to=actor.id)
+      and (not p_args?'owner' or lower(l.owner)=lower(p_args->>'owner'))),
+    page as (select c.*,v.venue_name from changes c join visible v using(lead_id)
+      where c.changed_at >= (p_args->>'since')::timestamptz order by c.changed_at,c.seq limit 101 offset coalesce((p_args->>'offset')::int,0))
+    select jsonb_build_object('changes',coalesce((select jsonb_agg(q) from (select * from page order by changed_at,seq limit 100) q),'[]'),
+      'next_offset',case when (select count(*) from page)>100 then coalesce((p_args->>'offset')::int,0)+100 end,
+      'follow_ups_due',coalesce((select jsonb_agg(jsonb_build_object('lead_id',id,'venue_name',venue_name,'owner',owner,'due',next_follow_up_at))
+        from visible where next_follow_up_at::date<=current_date),'[]')) into result;
   elsif p_tool = 'get_lead' then
-    result := jsonb_build_object('lead',jsonb_build_object(
-      'id',lead.id,'business_name',lead.business_name,'category',lead.category,
-      'status',lead.status,'priority',lead.priority,'location',lead.location,
-      'website',lead.website,'email',lead.email,'phone',lead.phone,
-      'contact_name',lead.contact_name,'contact_role',lead.contact_role,
-      'assigned_to',lead.assigned_to,'next_follow_up_at',lead.next_follow_up_at,
-      'updated_by',lead.updated_by),'next_step',
-      (select next_step from claude_private.lead_notes where lead_notes.lead_id=lead.id),
-      'lost_reason',(select lost_reason from claude_private.lead_notes where lead_notes.lead_id=lead.id),
-      'do_not_contact',coalesce((select do_not_contact from claude_private.lead_notes where lead_notes.lead_id=lead.id),false),
-      'activities',coalesce((select jsonb_agg(to_jsonb(q)) from (
-        select activity_type,outcome,note,created_at from public.sales_activities where sales_activities.lead_id=lead.id
-        order by created_at desc limit 100) q),'[]'),
+    select jsonb_build_object('lead',to_jsonb(l)||jsonb_build_object('notes',coalesce((
+      select jsonb_agg(jsonb_build_object('text',a.note,'by',s.full_name,'date',a.created_at) order by a.created_at)
+      from public.sales_activities a left join public.sales_profiles s on s.id=a.employee_id
+      where a.lead_id=l.id and a.note is not null),'[]')),
+      'next_step',l.next_step,'lost_reason',n.lost_reason,'do_not_contact',l.do_not_contact,
+      'activities',coalesce((select jsonb_agg(to_jsonb(a)||jsonb_build_object('by',s.full_name) order by a.created_at desc)
+        from public.sales_activities a left join public.sales_profiles s on s.id=a.employee_id where a.lead_id=l.id),'[]'),
       'drafts',coalesce((select jsonb_agg(to_jsonb(q)) from (
         select id,channel,subject,body,status,created_at,to_email,sent_at from claude_private.drafts
         where drafts.lead_id=lead.id and status <> 'deleted'
-        order by created_at desc limit 100) q),'[]'));
+        order by created_at desc limit 100) q),'[]')) into result
+    from claude_private.leads l left join lead_notes n on n.lead_id=l.id where l.id=lead.id;
   elsif p_tool = 'pipeline_summary' then
-    select coalesce(jsonb_agg(to_jsonb(q)),'[]') into result from (
-      select status,count(*) as total from public.sales_leads
-      where actor.role='founder_admin' or assigned_to=actor.id group by status order by status) q;
-  elsif p_tool = 'add_lead' then
-    if length(trim(coalesce(p_args->>'business_name',''))) not between 1 and 250 then
-      raise exception 'Business name required' using errcode='22023';
-    end if;
-    -- Serialize duplicate checks, including across separate assistant connections.
-    perform pg_advisory_xact_lock(512031);
-    if exists(select 1 from public.sales_leads l where
-      lower(trim(l.business_name))=lower(trim(p_args->>'business_name')) or
-      (nullif(regexp_replace(p_args->>'phone','[^0-9+]','','g'),'') is not null and
-       regexp_replace(l.phone,'[^0-9+]','','g')=regexp_replace(p_args->>'phone','[^0-9+]','','g'))) then
-      raise exception 'Possible duplicate: ask a human to check' using errcode='23505';
-    end if;
-    insert into public.sales_leads(business_name,category,location,website,email,phone,contact_name,assigned_to,status)
-    values(trim(p_args->>'business_name'),coalesce(p_args->>'category','Beauty'),p_args->>'location',
-      nullif(p_args->>'website',''),nullif(p_args->>'email',''),nullif(p_args->>'phone',''),
-      p_args->>'contact_name',actor.id,'New') returning id into v_lead_id;
-    result := jsonb_build_object('id',v_lead_id,'status','New','requires_human_check',true);
-  elsif p_tool = 'update_lead' then
-    if p_args ? 'email' and (
-      jsonb_typeof(p_args->'email') <> 'string'
-      or length(p_args->>'email') > 254
-      or (p_args->>'email') !~ '^[a-zA-Z0-9.!#$%&''*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+([.][a-zA-Z0-9-]+)+$'
-    ) then
+    with visible as (select * from claude_private.leads where actor.role='founder_admin' or assigned_to=actor.id)
+    select jsonb_build_object(
+      'by_status',(select coalesce(jsonb_object_agg(status,total),'{}') from (select status,count(*) total from visible group by status) q),
+      'by_category',(select coalesce(jsonb_object_agg(category,total),'{}') from (select category,count(*) total from visible group by category) q),
+      'by_owner',(select coalesce(jsonb_object_agg(name,total),'{}') from (select coalesce(owner,'Unassigned') name,count(*) total from visible group by 1) q),
+      'due_today',count(*) filter(where next_follow_up_at::date=current_date),
+      'due_this_week',count(*) filter(where date_trunc('week',next_follow_up_at)=date_trunc('week',now()))) into result from visible;
+  elsif p_tool='add_leads_bulk' then
+    if jsonb_typeof(p_args->'leads') is distinct from 'array' or jsonb_array_length(p_args->'leads') not between 1 and 100 then raise invalid_parameter_value; end if;
+    result:='[]';
+    for item in select value from jsonb_array_elements(p_args->'leads') loop
+      begin
+        outcome:=public.claude_sales_call(p_token_hash,'add_lead',item);
+      exception when unique_violation then
+        get stacked diagnostics duplicate_id=pg_exception_detail;
+        outcome:=case when duplicate_id ~ '^[0-9a-f-]{36}$' then jsonb_build_object('result','already existed','lead_id',duplicate_id)
+          else jsonb_build_object('result','skipped','reason','Duplicate outside permitted scope') end;
+      when data_exception or integrity_constraint_violation or insufficient_privilege then
+        outcome:=jsonb_build_object('result','skipped','reason','Invalid fields or unavailable owner');
+      end;
+      result:=result||jsonb_build_array(outcome);
+    end loop;
+  elsif p_tool in ('add_lead','update_lead','log_activity') then
+    if p_args?'email' and (jsonb_typeof(p_args->'email')<>'string' or length(p_args->>'email')>254 or
+      (p_args->>'email') !~ '^[a-zA-Z0-9.!#$%&''*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+([.][a-zA-Z0-9-]+)+$') then
       raise exception 'Invalid email address' using errcode='22023';
     end if;
-    update public.sales_leads set
-      email=case when p_args ? 'email' then p_args->>'email' else email end,
-      status=case when p_args ? 'status' then p_args->>'status' else status end,
-      priority=case when p_args ? 'priority' then p_args->>'priority' else priority end,
-      next_follow_up_at=case when p_args ? 'next_date' then (p_args->>'next_date')::timestamptz else next_follow_up_at end
-      where id=lead.id;
-    insert into claude_private.lead_notes(lead_id,next_step,lost_reason)
-      values(lead.id,p_args->>'next_step',p_args->>'lost_reason')
-      on conflict (lead_id) do update set
-        next_step=case when p_args ? 'next_step' then excluded.next_step else lead_notes.next_step end,
-        lost_reason=case when p_args ? 'lost_reason' then excluded.lost_reason else lead_notes.lost_reason end;
-    if p_args ? 'notes' then
-      insert into public.sales_activities(lead_id,employee_id,activity_type,outcome,note)
-        values(lead.id,actor.id,'Other','Other',p_args->>'notes');
+    if exists(select from jsonb_each(p_args) f where jsonb_typeof(f.value)<>'string' and not (f.key='deal_value' and jsonb_typeof(f.value)='number') and not (f.key in ('next_follow_up_date','next_date') and f.value='null'::jsonb)) then raise invalid_parameter_value; end if;
+    if p_args?'by' and lower(trim(p_args->>'by')) is distinct from lower(actor.full_name) then raise insufficient_privilege; end if;
+    if p_args?'owner' then
+      select (array_agg(id))[1] into owner_id from public.sales_profiles
+        where active and lower(full_name)=lower(trim(p_args->>'owner')) having count(*)=1;
+      if owner_id is null or (owner_id<>actor.id and actor.role<>'founder_admin') then raise insufficient_privilege; end if;
     end if;
-    result := jsonb_build_object('updated',true);
-  elsif p_tool = 'log_activity' then
-    if length(trim(coalesce(p_args->>'notes',''))) = 0 then raise exception 'Note required' using errcode='22023'; end if;
-    -- No invented "sent" activity: Claude can only append an Other note.
-    insert into public.sales_activities(lead_id,employee_id,activity_type,outcome,note)
-      values(lead.id,actor.id,'Other','Other',p_args->>'notes');
-    result := jsonb_build_object('logged',true);
+    if p_tool='add_lead' then
+      venue:=trim(coalesce(p_args->>'venue_name',p_args->>'business_name',''));
+      if length(venue) not between 1 and 250 then raise invalid_parameter_value; end if;
+      perform pg_advisory_xact_lock(512031);
+      select case when actor.role='founder_admin' or l.assigned_to=actor.id then l.id::text else 'restricted' end
+        into duplicate_id from public.sales_leads l where lower(trim(l.business_name))=lower(venue)
+        or lower(trim(l.email))=nullif(lower(trim(p_args->>'email')),'')
+        or phone(l.phone)=phone(p_args->>'phone')
+        or lower(trim(leading '@' from trim(l.instagram_handle)))=nullif(lower(trim(leading '@' from trim(p_args->>'instagram_handle'))),'')
+        order by (l.assigned_to=actor.id) desc nulls last,l.id limit 1;
+      if found then raise exception 'Possible duplicate' using errcode='23505',detail=duplicate_id; end if;
+      insert into public.sales_leads(business_name,category,location,website,contact_name,contact_role,source,assigned_to)
+      values(venue,coalesce(label(p_args->>'category'),'Other'),coalesce(p_args->>'area',p_args->>'location'),
+        p_args->>'website',p_args->>'contact_name',p_args->>'role',p_args->>'source',coalesce(owner_id,actor.id))
+      returning * into lead;
+      v_lead_id:=lead.id;
+    end if;
+    if p_tool<>'log_activity' then
+      update public.sales_leads set
+        email=coalesce(p_args->>'email',email),phone=coalesce(p_args->>'phone',phone),
+        instagram_handle=coalesce(p_args->>'instagram_handle',instagram_handle),
+        package_interest=coalesce(p_args->>'package_interest',package_interest),
+        deal_value=coalesce(p_args->>'deal_value',deal_value),
+        assigned_to=coalesce(owner_id,assigned_to),
+        status=coalesce(label(p_args->>'status'),status),priority=coalesce(label(p_args->>'priority'),priority),
+        next_follow_up_at=case when p_args?'next_follow_up_date' then (p_args->>'next_follow_up_date')::timestamptz
+          when p_args?'next_date' then (p_args->>'next_date')::timestamptz else next_follow_up_at end
+        where id=lead.id returning * into lead;
+      insert into lead_notes(lead_id,next_step,lost_reason,do_not_contact)
+        values(lead.id,p_args->>'next_step',p_args->>'lost_reason',lead.status='Do not contact')
+        on conflict (lead_id) do update set
+          do_not_contact=lead_notes.do_not_contact or excluded.do_not_contact,
+          next_step=case when p_args?'next_step' then excluded.next_step else lead_notes.next_step end,
+          lost_reason=case when p_args?'lost_reason' then excluded.lost_reason else lead_notes.lost_reason end;
+      if p_args ?| array['next_date','next_follow_up_date','owner'] then
+        update public.sales_reminders set status='cancelled',cancelled_at=now() where lead_id=lead.id and status='open';
+        if lead.next_follow_up_at is not null and lead.assigned_to is not null then
+          insert into public.sales_reminders(lead_id,assigned_to,due_at,created_by) values(lead.id,lead.assigned_to,lead.next_follow_up_at,actor.id);
+        end if;
+      end if;
+      result:=case when p_tool='add_lead' then jsonb_build_object('result','added','id',lead.id,'lead_id',lead.id,'status',lead.status,'requires_human_check',true)
+        else jsonb_build_object('updated',true) end;
+    else result:='{"logged":true}'; end if;
+    if p_tool='log_activity' or p_args?'notes' then
+      if nullif(trim(coalesce(p_args->>'text',p_args->>'notes')),'') is null then raise invalid_parameter_value; end if;
+      kind:=lower(coalesce(p_args->>'type','note'));
+      if kind not in ('call','email','dm','whatsapp','meeting','proposal sent','note') then raise invalid_parameter_value; end if;
+      insert into public.sales_activities(lead_id,employee_id,reported_type,activity_type,outcome,note,created_at)
+      values(lead.id,actor.id,kind,case kind when 'call' then 'Call Completed' when 'email' then 'Email Sent'
+        when 'meeting' then 'Meeting Completed' when 'proposal sent' then 'Proposal Sent' when 'whatsapp' then 'WhatsApp Sent' else 'Other' end,
+        'Other',coalesce(p_args->>'text',p_args->>'notes'),coalesce((p_args->>'date')::timestamptz,now()));
+    end if;
   elsif p_tool = 'create_draft' then
-    if lead.status in ('Not Interested','Lost') or exists(select 1 from claude_private.lead_notes n
+    if lead.status in ('Not Interested','Lost','Do not contact') or exists(select 1 from claude_private.lead_notes n
       where n.lead_id=lead.id and n.do_not_contact) then
       raise exception 'Contact prohibited for this lead' using errcode='42501';
     end if;
@@ -206,7 +312,7 @@ begin
         'mailbox_pending',mailbox_revision is not null and status <> 'sent')
         into result from claude_private.drafts where id=(p_args->>'draft_id')::uuid;
     elsif p_tool = 'update_draft' then
-      if lead.status in ('Not Interested','Lost') or exists(select 1 from claude_private.lead_notes n
+      if lead.status in ('Not Interested','Lost','Do not contact') or exists(select 1 from claude_private.lead_notes n
         where n.lead_id=lead.id and n.do_not_contact) then
         raise exception 'Contact prohibited for this lead' using errcode='42501';
       end if;

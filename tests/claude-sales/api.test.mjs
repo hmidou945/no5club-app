@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { runInThisContext } from 'node:vm';
 import ts from 'typescript';
 import { createHash } from 'node:crypto';
-import {validateCreator} from '../../integrations/claude-desktop/creator-tools.mjs';
+import {creatorTools,validateCreator} from '../../integrations/claude-desktop/creator-tools.mjs';
 const require=createRequire(import.meta.url);
 const originalFetch=globalThis.fetch;
 const env={...process.env};
@@ -14,7 +14,7 @@ let upstreamBody={ok:true};
 globalThis.fetch=async(url,init)=>{
   if(url.includes('/storage/v1/object/sign/')) {
     assert.equal(new URL(url).pathname,'/storage/v1/object/sign/creator-uploads/profile-photos/fixture/photo.png');
-    assert.equal(JSON.parse(init.body).expiresIn,300);
+    assert.equal(JSON.parse(init.body).expiresIn,900);
     return Response.json({signedURL:'/object/sign/creator-uploads/profile-photos/fixture/photo.png?token=fixture'});
   }
   assert(['https://fixture.example.test/rest/v1/rpc/claude_sales_call','https://fixture.example.test/rest/v1/rpc/claude_creator_read'].includes(url));
@@ -35,7 +35,8 @@ try {
   const {POST}=load('app/api/claude-sales/route.ts',{
     '../../lib/supabase-server':helpers,
     '../../lib/member-admin-server':load('app/lib/member-admin-server.ts',{'server-only':{},'./supabase-server':helpers}),
-    '../../../integrations/claude-desktop/creator-tools.mjs':{validateCreator},
+    '../../../integrations/claude-desktop/creator-tools.mjs':{creatorTools,validateCreator},
+    '../../lib/claude-meta':{},
     '../../lib/claude-mailbox':{syncClaudeMailbox:async()=>({processed:1})},
   });
   const token='n5claude_'+'a'.repeat(43);
@@ -61,6 +62,8 @@ try {
     assert.equal((await result.text()).includes(upstreamBody.message),false);
   }
   console.log('PASS: API disabled gate, authentication, JSON/size limits, hash-only forwarding, server key isolation, sanitised errors. No network requests.');
+  upstreamBody={code:'42501',message:'Connection expired'};
+  assert.equal((await (await POST(make(body))).json()).code,'connection_expired');
   const key='n5creator_'+'b'.repeat(43);
   const creatorRequest=(args={},tool='search_creators')=>{
     const request=make({tool,arguments:args});request.headers.set('X-N5-Creator-Key',key);return request;
@@ -76,7 +79,7 @@ try {
   assert.equal(received.p_creator_hash,createHash('sha256').update(key).digest('hex'));
   upstreamBody=[];
   assert.equal((await (await POST(creatorRequest({creator_id:'20000000-0000-4000-8000-000000000001'},'get_creator'))).json()).data,null);
-  console.log('PASS: founder key gate, Creator validation, five-minute Storage signing and missing detail.');
+  console.log('PASS: founder key gate, Creator validation, 15-minute Storage signing and missing detail.');
 } finally {
   globalThis.fetch=originalFetch;
   for(const key of ['SUPABASE_URL','SUPABASE_SECRET_KEY','CLAUDE_SALES_ENABLED','CLAUDE_CREATOR_SEARCH_ENABLED']) {

@@ -109,13 +109,36 @@ try {
   const added=await call(hashes.alice,'add_lead',{business_name:'Fixture C',phone:'+971 00 00'});
   assert.equal(added.status,'New');
   await assert.rejects(call(hashes.alice,'add_lead',{business_name:'Fixture D',phone:'+9710000'}),/duplicate/);
-  assert.ok((await call(hashes.alice,'pipeline_summary')).some(row=>row.status==='New'));
+  assert.ok((await call(hashes.alice,'pipeline_summary')).by_status.New);
   assert.equal((await call(hashes.alice,'search_leads',{limit:1000})).length,2);
   assert.equal((await pg.query("select count(*)::int as n from sales_audit_log where action like 'claude.%' and actor_id=$1",[alice])).rows[0].n>0,true);
+  const admin=(tool,args)=>call(hashes.founder,tool,args);
+  const batch=await admin('add_leads_bulk',{leads:[
+    {venue_name:'X',contact_name:'Test Contact',area:'Dubai',category:'clinic',priority:'A',owner:'Alice',instagram_handle:'@clinic',notes:'Original'},
+    {venue_name:'Y',email:'y@example.test'}, {venue_name:'Z'}, {venue_name:'XX',instagram_handle:'Clinic'}, {venue_name:'YY',email:'Y@example.test'}]});
+  assert.deepEqual(batch.map(b=>b.result),['added','added','added','already existed','already existed']);
+  const lead_id=batch[0].lead_id;
+  assert.equal(batch[3].lead_id,lead_id);
+  await admin('update_lead',{lead_id,status:'Replied',notes:'New note',next_follow_up_date:'2030-01-01',deal_value:4000,package_interest:'Signature'});
+  assert.equal((await admin('search_leads',{text:'Contact',area:['Dubai'],owner:'Alice',status:['New','Replied'],priority:'A',category:'clinic',due_before:'2030-01-01'})).length,1);
+  await admin('log_activity',{lead_id,by:'Founder',type:'DM',date:'2026-12-10',text:'Reported DM'});
+  await assert.rejects(admin('log_activity',{lead_id,by:'Bob',text:'impersonation'}));
+  const check=await admin('get_lead',{lead_id});
+  assert.equal(check.lead.notes.length,3);
+  assert.equal(check.lead.deal_value,'4000');
+  const changes=await admin('list_changes',{since:'yesterday',owner:'Alice'});
+  assert(changes.changes.some(c=>c.requested_by==='Founder' && c.old_value?.status==='New' && c.new_value.status==='Replied'));
+  assert.equal((await admin('pipeline_summary')).by_category['Clinics & Aesthetics'],1);
+  await admin('update_lead',{lead_id,status:'Do not contact'});
+  await assert.rejects(admin('create_draft',{lead_id,body:'test',channel:'email'}),/prohibited/);
+  const hundred=Array.from({length:100},(_,i)=>({venue_name:'Batch '+i}));
+  assert.equal((await admin('add_leads_bulk',{leads:hundred})).filter(x=>x.result==='added').length,100);
+  await assert.rejects(admin('add_leads_bulk',{leads:[...hundred,{}]}));
+  console.log('PASS: 3 added, 2 duplicates, filters, notes, attribution, changes, DNC, 100/101.');
   await pg.exec(`update claude_private.connections set enabled=false where token_hash='${hashes.alice}';`);
   await assert.rejects(call(hashes.alice,'search_leads'),/access denied/);
   await pg.exec(`update claude_private.connections set expires_at=now()-interval '1 day' where token_hash='${hashes.bob}';`);
-  await assert.rejects(call(hashes.bob,'search_leads'),/access denied/);
+  await assert.rejects(call(hashes.bob,'search_leads'),/expired/);
   await pg.exec(`update sales_profiles set active=false where id='${founder}';`);
   await assert.rejects(call(hashes.founder,'search_leads'),/Active, linked/);
   for (const role of ['anon','authenticated']) {
@@ -125,5 +148,5 @@ try {
     await pg.exec('reset role');
   }
   assert.equal((await pg.query("select current_setting('request.jwt.claim.sub',true) as claim")).rows[0].claim,'');
-  console.log('PASS: SQL migration rerun, all 8 tools, identity, owner isolation (including manager), field restrictions, duplicates, drafts, contact block, revocation, expiry, disabled human, private grants. Synthetic fixtures only.');
+  console.log('PASS: SQL migration rerun, Sales tools, identity, owner isolation (including manager), field restrictions, duplicates, drafts, contact block, revocation, expiry, disabled human, private grants. Synthetic fixtures only.');
 } finally {await pg.close();}

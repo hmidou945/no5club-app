@@ -2,6 +2,7 @@
 
 import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
 import { useMemo, useState } from "react";
+import { CreatorApprovals } from "./CreatorApprovals";
 import { useDesktopViewport } from "../components/useDesktopViewport";
 import "./creator-directory.css";
 import { CreatorFilters, matchesCreatorFilters, type CreatorFilterState } from "./CreatorFilters";
@@ -385,6 +386,7 @@ export function AdminClient() {
             </div>
           </aside>
           <section className="creator-workarea">
+            {data.operator?.role==="founder_admin" && process.env.NEXT_PUBLIC_CREATOR_APPROVALS==="true" && <CreatorApprovals token={session.access_token} />}
             {error && <p role="alert" className="creator-error">{error}</p>}
             {activeView === "businesses" ? <section className="creator-list">
               <header className="creator-titlebar"><h1>Businesses <small>{data.businesses.length}</small></h1><button onClick={refresh}>Refresh</button></header>
@@ -483,6 +485,7 @@ export function AdminClient() {
           </div>
         </header>
 
+        {data.operator?.role==="founder_admin" && process.env.NEXT_PUBLIC_CREATOR_APPROVALS==="true" && <CreatorApprovals token={session.access_token} />}
         {error && <p className="mt-5 text-sm font-semibold text-[#9b372b]">{error}</p>}
 
         <div className="mt-7 grid grid-cols-4 gap-3 max-[840px]:grid-cols-2 max-[520px]:grid-cols-1">

@@ -1,0 +1,14 @@
+N5 CLUB | Claude Desktop update for an existing Mac installation
+
+Quit Claude Desktop completely. Extract the ZIP and open Update N5 CLUB.command.
+If macOS blocks the launcher, run node update.mjs from the extracted directory using Node 22.13 or later.
+The updater backs up the old modules and keeps private-access/connection.env unchanged.
+Never send your connection.env, API keys or a screenshot containing them.
+
+Reopen Claude Desktop and start a new conversation.
+Ask Claude to call pipeline_summary and search_leads with limit 1, then get_lead for that lead.
+Report only success or the error code. If asked, use the installation reference printed by the updater.
+Do not paste any CRM records into support messages.
+
+13 Sales tools are available. The 12 additional founder tools require a separate Creator key and server activation.
+This update never grants access, approves a batch or sends a message.
