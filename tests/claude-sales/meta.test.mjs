@@ -4,12 +4,12 @@ import {runInNewContext} from "node:vm";
 import {createHmac,timingSafeEqual} from "node:crypto";
 import ts from "typescript";
 const env={N5_INSTAGRAM_ENABLED:"true",INSTAGRAM_USER_ID:"1",INSTAGRAM_TOKEN:"fixture",
-  META_GRAPH_VERSION:"v25.0",WHATSAPP_LANGUAGE:"en",WHATSAPP_TOKEN:"fixture",WHATSAPP_PHONE_ID:"2",META_APP_SECRET:"test"};
+  META_GRAPH_VERSION:"v25.0",WHATSAPP_VERIFY_TOKEN:"synthetic",WHATSAPP_LANGUAGE:"en",WHATSAPP_TOKEN:"fixture",WHATSAPP_PHONE_ID:"2",META_APP_SECRET:"test"};
 const calls=[];
 const database=async(path,{body})=>{
   const {op,args}=JSON.parse(body);
   calls.push({op,args});
-  if(op==="claim") return [{id:"synthetic",phone:"+971 000000000",template:"invitation",fields:["Dubai"]}];
+  if(op==="claim") return [{id:"synthetic",phone:"+971 000000000",template:"invitation",fields:["Dubai","Spa","Thursday at 3 PM"]}];
   return true;
 };
 let sends=0;
@@ -36,7 +36,12 @@ function load(path,extra={}){
     require:name=>({"./supabase-server":{ApiError:Error,database},"node:crypto":{createHmac,timingSafeEqual},...extra})[name]});
   return exports;
 }
-const meta=load("app/lib/claude-meta.ts");
+const preview=load("app/lib/creator-templates.ts");
+for(const [name,template] of Object.entries(preview.templates)){
+  assert.equal(preview.templatePreview(name,[]),null);
+  assert(!preview.templatePreview(name,template.fields).includes("{{"));
+}
+const meta=load("app/lib/claude-meta.ts",{"./creator-templates":preview});
 await assert.rejects(meta.dispatch("batch"));
 assert.equal(sends,0);
 env.N5_WHATSAPP_ENABLED="true";
@@ -44,6 +49,8 @@ await meta.dispatch("batch");
 assert.equal(sends,1);
 assert.equal(calls.at(-1).args.status,"accepted");
 const hooks=load("app/api/whatsapp-events/route.ts",{"../../lib/claude-meta":meta});
+assert.equal(await (hooks.GET(new Request("https://example.test?hub.mode=subscribe&hub.verify_token=synthetic&hub.challenge=123"))).text(),"123");
+assert.equal(hooks.GET(new Request("https://example.test?hub.mode=subscribe&hub.verify_token=wrong")).status,403);
 const body=JSON.stringify({entry:[{changes:[{value:{metadata:{phone_number_id:"2"},statuses:[{id:"fake",status:"read"}]}}]}]});
 const post=signature=>hooks.POST(new Request("https://example.test",{method:"POST",body,headers:{"x-hub-signature-256":signature}}));
 assert.equal((await post("incorrect")).status,403);

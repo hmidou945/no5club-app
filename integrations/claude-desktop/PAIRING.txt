@@ -1,0 +1,13 @@
+N5 CLUB | Founder Mac only
+
+1. Quit Claude Desktop with Cmd + Q. Extract this ZIP into a new folder.
+2. Open Connect N5 Creators.command. This includes the Sales update.
+3. Finder will select N5-Creator-Pairing.json. Send ONLY this file privately to Omid.
+   It contains a short installation reference and a one-way fingerprint.
+   Never send connection.env, an access key, your Claude configuration or a screenshot of them.
+4. Once Omid confirms activation, reopen Claude Desktop. Start a new chat and ask:
+   "Run search_creators with limit 1. Only confirm whether it worked. Do not show personal details."
+   Do not send messages or export profiles.
+
+If the command is blocked, do not disable macOS protections. Contact Omid.
+Running the installer again keeps the same key. The installer does not grant access or contact Meta.

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { ApiError, apiError, bearer, json, supabase } from "../../lib/supabase-server";
 import { syncClaudeMailbox } from "../../lib/claude-mailbox";
 import { signedFile } from "../../lib/member-admin-server";
+import { templatePreview } from "../../lib/creator-templates";
 import { dispatch, instagram } from "../../lib/claude-meta";
 import { creatorTools, validateCreator } from "../../../integrations/claude-desktop/creator-tools.mjs";
 
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
           throw new ApiError(403, "Creator access denied.");
         try { validateCreator(payload.tool, payload.arguments); }
         catch { throw new ApiError(400, "Invalid Creator filters."); }
+        if(payload.tool==="prepare_messages" && !templatePreview(payload.arguments.template,payload.arguments.fields))
+          throw new ApiError(400,"Check the number and order of template fields.","template_fields");
         const run = (tool:string) => supabase("/rest/v1/rpc/claude_creator_read", {
           method: "POST", body: JSON.stringify({
             p_token_hash: createHash("sha256").update(token).digest("hex"),

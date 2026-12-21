@@ -24,7 +24,7 @@ export const creatorTools = [
   ['match_creators','Rank candidates for this cycle. Additional filters must not weaken brief requirements.',{...client,...filters,number_needed:{type:'integer',minimum:1,maximum:25}},['client_id','number_needed']],
   ['list_visits','Visits for a client, optionally by creator and cycle.',visit,['client_id']],
   ['update_visit','Record visit and proof. Include ISO time and status on creation.',{...visit,visit_at:text,status:{type:'string',enum:['invited','confirmed','visited','posted','proof missing','cancelled','no-show']},content_received:flag,google_review_received:flag,reach:count,views:count,notes:text,late_cancellation:flag},Object.keys(visit)],
-  ['prepare_messages','Queue a list for founder review. No sending. Body parameters in approved template order.',{...client,creator_ids:{type:'array',items:uuid,maxItems:25},template:{type:'string',enum:['invitation','confirmation','reminder_day_before','proof_24h','overdue_48h']},fields:words},['client_id','creator_ids','template']],
+  ['prepare_messages','Queue a list for founder review. No sending. Required fields in order. invitation = venue, experience, proposed date and time. confirmation = venue, date and time, arrival instructions. reminder_day_before = venue, Dubai time. proof_24h or overdue_48h = venue, visit date, agreed or outstanding items. Never include contact details.',{...client,creator_ids:{type:'array',items:uuid,maxItems:25},template:{type:'string',enum:['invitation','confirmation','reminder_day_before','proof_24h','overdue_48h']},fields:words},['client_id','creator_ids','template','fields']],
   ['send_approved_messages','Dispatch the exact approved batch once. Requires explicit human request.',batch,['batch_id']],
   ['message_status','Delivery and reply status by creator.',batch,['batch_id']],
   ['instagram_insights','Read 30-day reach, views, follower count and top posts.',{},[]],
@@ -57,6 +57,7 @@ export function validateCreator(name,args){
   if(!['get_creator','search_creators'].includes(name)){
     const values=Object.entries(args).filter(([k])=>!['client_id','creator_id','creator_ids','batch_id','exclude_ids','cycle_start','visit_at'].includes(k)).flatMap(([,v])=>Array.isArray(v)?v:[v]);
     if(values.some(v=>typeof v==='string' && /@|(?:\d[ .()+-]*){7}|\d{2}[\/.-]\d{2}[\/.-]\d{2}/.test(v))) throw Error('Remove contact details and personal dates.');
+    if(name==="prepare_messages" && args.fields.length!==(args.template==="reminder_day_before"?2:3)) throw Error("Wrong template field count.");
     if(args.creator_ids && new Set(args.creator_ids).size!==args.creator_ids.length) throw Error('Duplicate recipient.');
   }
   return tool;

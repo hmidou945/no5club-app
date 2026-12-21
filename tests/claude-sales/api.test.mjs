@@ -37,6 +37,7 @@ try {
     '../../lib/member-admin-server':load('app/lib/member-admin-server.ts',{'server-only':{},'./supabase-server':helpers}),
     '../../../integrations/claude-desktop/creator-tools.mjs':{creatorTools,validateCreator},
     '../../lib/claude-meta':{},
+    '../../lib/creator-templates':load('app/lib/creator-templates.ts',{}),
     '../../lib/claude-mailbox':{syncClaudeMailbox:async()=>({processed:1})},
   });
   const token='n5claude_'+'a'.repeat(43);
@@ -73,6 +74,11 @@ try {
   process.env.CLAUDE_CREATOR_SEARCH_ENABLED='true';
   assert.equal((await POST(make({tool:'search_creators',arguments:{}}))).status,403);
   assert.equal((await POST(creatorRequest({limit:26}))).status,400);
+  process.env.CLAUDE_CREATOR_WORKFLOW_ENABLED='true';
+  const batch={client_id:'20000000-0000-4000-8000-000000000001',creator_ids:['20000000-0000-4000-8000-000000000002'],template:'invitation',fields:['Venue','Experience','Thursday']};
+  assert.equal((await POST(creatorRequest({...batch,fields:['venue']},'prepare_messages'))).status,400);
+  status=200;upstreamBody={status:'pending founder review'};
+  assert.equal((await POST(creatorRequest(batch,'prepare_messages'))).status,200);
   status=200;upstreamBody=[{first_name:'Fixture',photo_path:'profile-photos/fixture/photo.png'}];
   const result=await (await POST(creatorRequest())).json();
   assert.deepEqual(result.data,[{first_name:'Fixture',photo_url:'https://fixture.example.test/storage/v1/object/sign/creator-uploads/profile-photos/fixture/photo.png?token=fixture'}]);

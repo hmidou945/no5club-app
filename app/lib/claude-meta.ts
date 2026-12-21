@@ -1,4 +1,5 @@
 import "server-only";
+import {templatePreview} from "./creator-templates";
 import {ApiError, database} from "./supabase-server";
 
 function config(name:string){
@@ -21,9 +22,15 @@ type Job={id:string;phone:string;template:string;fields:string[]};
 export async function dispatch(batch_id:string){
   if(process.env.N5_WHATSAPP_ENABLED!=="true") throw new ApiError(503,"WhatsApp is disabled.");
   const token=config("WHATSAPP_TOKEN"), sender=config("WHATSAPP_PHONE_ID"), language=config("WHATSAPP_LANGUAGE");
-  config("META_GRAPH_VERSION");
+  if(!/^v\d+\.\d+$/.test(config("META_GRAPH_VERSION"))||!/^\d+$/.test(sender)) throw new ApiError(503,"Check WhatsApp settings.");
+  config("META_APP_SECRET");
+  config("WHATSAPP_VERIFY_TOKEN");
   const jobs=await messageJob<Job[]>("claim",{batch_id});
   await Promise.all(jobs.map(async job=>{
+    if(!templatePreview(job.template,job.fields)){
+      await messageJob("finish",{id:job.id,status:"failed"});
+      return;
+    }
     let status="unknown",provider_id:string|undefined;
     try {
       const response=await graph("facebook",sender+"/messages",token,{
@@ -65,8 +72,9 @@ export async function instagram(tool:string){
   ]);
   const totals=(data:{name:string;total_value?:{value:number};values?:{value:number}[]}[])=>
     Object.fromEntries(data.filter(v=>["reach","views"].includes(v.name)).map(v=>[v.name,v.total_value?.value??v.values?.[0]?.value]));
-  const posts=await Promise.all((media.data as Media[]).filter(m=>Date.parse(m.timestamp)>=since*1000)
+  const posts=await Promise.allSettled((media.data as Media[]).filter(m=>Date.parse(m.timestamp)>=since*1000)
     .map(async m=>({url:m.permalink,metrics:totals((await get(encodeURIComponent(m.id)+"/insights?metric=reach,views")).data)})));
   return {since,until,followers:account.followers_count,...totals(stats.data),
-    top_posts:posts.sort((a,b)=>(b.metrics.views??0)-(a.metrics.views??0)).slice(0,5)};
+    unavailable_posts:posts.filter(p=>p.status==="rejected").length,
+    top_posts:posts.flatMap(p=>p.status==="fulfilled"?[p.value]:[]).sort((a,b)=>(b.metrics.views??0)-(a.metrics.views??0)).slice(0,5)};
 }
