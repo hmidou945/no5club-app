@@ -72,6 +72,7 @@ create table if not exists claude_private.changes(
   event text, old_value jsonb, new_value jsonb
 );
 create index if not exists claude_changes_since on claude_private.changes(changed_at,seq);
+alter table claude_private.changes enable row level security;
 revoke all on claude_private.changes from public,anon,authenticated;
 create or replace function claude_private.track_change() returns trigger language plpgsql security definer
 set search_path=pg_catalog,claude_private as $$

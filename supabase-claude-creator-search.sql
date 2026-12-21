@@ -227,4 +227,10 @@ begin
 end $$;
 revoke all on function public.n5_message_job(text,jsonb) from public,anon,authenticated;
 grant execute on function public.n5_message_job(text,jsonb) to service_role;
+alter table claude_private.creator_access enable row level security;
+alter table claude_private.creator_search_log enable row level security;
+alter table claude_private.briefs enable row level security;
+alter table claude_private.visits enable row level security;
+alter table claude_private.batches enable row level security;
+alter table claude_private.messages enable row level security;
 commit;
